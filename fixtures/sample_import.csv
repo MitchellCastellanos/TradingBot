@@ -1,0 +1,4 @@
+external_id,owner,account,platform,date,settle_date,type,symbol,market,currency,kind,quantity,amount,fee,link_id,note
+E2001,Hogar (ficticio),Cuenta principal,Plataforma ficticia,2026-12-08,2026-12-08,dividend,ETFA,TSX,CAD,etf,,4.20,,,Distribución ficticia
+E2002,Hogar (ficticio),Cuenta principal,Plataforma ficticia,2026-12-08,2026-12-10,buy,ETFC,TSX,CAD,etf,8,-200.00,0.00,,Compra externa ficticia
+,Hogar (ficticio),Cuenta principal,Plataforma ficticia,2026-12-09,2026-12-09,fee,,,CAD,,,-1.00,,,Cargo sin ID

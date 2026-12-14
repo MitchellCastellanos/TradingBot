@@ -1,0 +1,16 @@
+{
+  "_nota": "Resultados esperados congelados ANTES de ejecutar las pruebas. Cifras 100 % ficticias. Semana 1 = 2026-12-07, semana 2 = 2026-12-14.",
+  "week1": {"total": "4000.00", "cash_settled": "1350.00", "committed": "900.00", "investable": "450.00",
+            "action": "invest", "amount_cad": "200.00", "instrument": "ETFC", "est_cost": "1.00",
+            "acme_exposure": "840.00", "acme_pct": "0.2100", "contribution": "300.00", "result": "0.00"},
+  "week2": {"total": "4048.00", "committed": "1300.00", "investable": "50.00", "action": "wait_liquidity",
+            "amount_cad": "0.00", "result": "48.00", "contributions": "0.00", "result_pct": "1.20",
+            "acme_exposure": "864.60", "week1_simulation_intact": true},
+  "variants": {
+    "zero_contribution": {"note": "sin el aporte de 300: invertible 150 -> 150*0.5=75 < mínimo 100", "action": "wait_liquidity"},
+    "stale_price": {"note": "cotización de ETFC con más de 5 días", "action": "wait_data"},
+    "over_limit": {"note": "ACME directo 900 (60 acciones) + look-through 240 = 1,140 > 25 % de 4,300", "action": "reduce"},
+    "new_contribution_week2": {"note": "aporte nuevo de 400 en semana 2: invertible 450 -> invierte de nuevo; resultado sigue +48", "action": "invest", "result": "48.00"},
+    "unit_result": {"start": "0", "end": "1248", "contribution": "1200", "result": "48"}
+  }
+}

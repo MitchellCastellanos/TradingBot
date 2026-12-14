@@ -1,0 +1,26 @@
+# Datos reales y derivados: NUNCA en Git (SEC-01/SEC-12/SEC-29)
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+data/
+.tradingbot/
+backups/
+*.log
+# Archivos reales del usuario (solo se versionan fixtures sintéticos en fixtures/)
+private/
+*.private.csv
+.env
+.env.*
+# Build / entornos
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+node_modules/
+frontend/dist/
+playwright-report/
+test-results/

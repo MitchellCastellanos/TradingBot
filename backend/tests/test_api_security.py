@@ -139,3 +139,17 @@ def test_first_start_concurrent_requests_do_not_race(client):
     c = db.connect("demo")
     assert c.execute("SELECT COUNT(*) FROM accounts").fetchone()[0] == 2  # sembrado una sola vez
     c.close()
+
+
+def test_static_path_traversal_cannot_read_outside_dist(tmp_path, monkeypatch):
+    from app import main
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<html>app</html>")
+    (tmp_path / "secret.txt").write_text("no-debe-salir")
+    monkeypatch.setattr(main, "DIST", dist)
+    with TestClient(main.create_app(static=True), base_url="http://localhost:8765") as c:
+        for p in ("/..%2fsecret.txt", "/%2e%2e/secret.txt", "/../secret.txt", "/assets/..%2f..%2fsecret.txt"):
+            r = c.get(p)
+            assert "no-debe-salir" not in r.text
+        assert c.get("/").text == "<html>app</html>"

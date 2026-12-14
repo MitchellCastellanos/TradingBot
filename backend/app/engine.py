@@ -14,6 +14,7 @@ from datetime import date, timedelta
 from decimal import ROUND_FLOOR, Decimal
 
 from .money import ZERO, D, s
+from .money import t as _t0
 
 ENGINE_VERSION = "1.0.0"
 TEN = Decimal(10)
@@ -34,6 +35,10 @@ ACTION_LABELS = {
 
 def _floor10(x: Decimal) -> Decimal:
     return (x / TEN).to_integral_value(rounding=ROUND_FLOOR) * TEN
+
+
+def _t(d: Decimal) -> str:
+    return _t0(d)
 
 
 def _q(d: Decimal) -> str:
@@ -66,7 +71,7 @@ def decide(*, review_date: str, snapshot: dict, exposure: dict, policy: dict | N
                         "ranges": [{"label": "0–500", "low": "0", "high": "500"}, {"label": "500–1,000", "low": "500", "high": "1000"},
                                    {"label": "1,000–1,500", "low": "1000", "high": "1500"}, {"label": "No lo sé todavía", "unknown": True}]})
         conditions.append("falta el dinero comprometido: se usó la peor cifra")
-    rule("R1", not committed["known"], f"comprometido {_q(low)}–{_q(high)}; invertible prudente {_q(investable)}")
+    rule("R1", not committed["known"], f"comprometido {_t(low)}–{_t(high)}; invertible prudente {_t(investable)}")
 
     # R0 política -----------------------------------------------------------------------------------------------
     no_policy = policy is None
@@ -88,6 +93,7 @@ def decide(*, review_date: str, snapshot: dict, exposure: dict, policy: dict | N
     max_issuer = max(issuers.items(), key=lambda kv: kv[1]) if issuers else (None, ZERO)
 
     action, amount, instrument, reason = "hold", ZERO, None, ""
+    wait_cond = ""
     risk = alt = ""
     est_cost = ZERO
     impact: dict = {}
@@ -100,10 +106,10 @@ def decide(*, review_date: str, snapshot: dict, exposure: dict, policy: dict | N
         amount = _floor10(v - target) if v - target >= TEN else (v - target).quantize(Decimal("1"))
         amount = max(amount, TEN)
         action = "reduce"
-        reason = f"{i} suma {_q(v)} ({(v / total * 100):.1f} % del patrimonio), sobre el límite de {int(cap * 100)} %."
+        reason = f"{i} suma {_t(v)} ({(v / total * 100):.1f} % del patrimonio), sobre el límite de {int(cap * 100)} %."
         risk = "Concentración en un solo emisor, directa e indirecta por ETF."
         alt = "No actuar y revisar en una semana (no recomendado: el límite ya está excedido)."
-        rule("R3", True, f"{i} {(v / total * 100):.1f} % > {int(cap * 100)} %: reducir ~{_q(amount)} hacia {int((cap - BUFFER) * 100)} %")
+        rule("R3", True, f"{i} {(v / total * 100):.1f} % > {int(cap * 100)} %: reducir ~{_t(amount)} hacia {int((cap - BUFFER) * 100)} %")
     else:
         rule("R3", False, "ningún emisor sobre el límite")
         if idea is None:
@@ -112,7 +118,7 @@ def decide(*, review_date: str, snapshot: dict, exposure: dict, policy: dict | N
             if contribution_week == 0:
                 reason += " Esta semana no hubo aporte nuevo."
             risk = "Mantener efectivo sin invertir tiene costo de oportunidad."
-            alt = f"Invertir parte del efectivo invertible ({_q(investable)}) en una idea que cumpla el mandato."
+            alt = f"Invertir parte del efectivo invertible ({_t(investable)}) en una idea que cumpla el mandato."
             rule("R7", True, "sin idea elegible")
         else:
             inst = idea["instrument"]
@@ -132,7 +138,7 @@ def decide(*, review_date: str, snapshot: dict, exposure: dict, policy: dict | N
                 if idea["mandate"] == "tactical":
                     room = budget - tactical_value
                     allowed_cap = max(room, ZERO)
-                    rule("R5", True, f"mandato táctico: presupuesto {_q(budget)}, usado {_q(tactical_value)}, margen {_q(allowed_cap)}")
+                    rule("R5", True, f"mandato táctico: presupuesto {_t(budget)}, usado {_t(tactical_value)}, margen {_t(allowed_cap)}")
                 else:
                     rule("R5", False, "mandato de largo plazo")
                 allowed = min(D(idea["target"]), _floor10(investable * frac))
@@ -149,16 +155,17 @@ def decide(*, review_date: str, snapshot: dict, exposure: dict, policy: dict | N
                     if max_amt < allowed:
                         allowed, limited_by = max_amt, i
                 rule("R6", limited_by is not None, f"límite por emisor reduce el monto ({limited_by})" if limited_by else "compra dentro del límite por emisor")
-                rule("R4", True, f"invertible {_q(investable)} × {frac} → {_q(_floor10(investable * frac))}; mínimo útil {_q(min_action)}")
+                rule("R4", True, f"invertible {_t(investable)} × {frac} → {_t(_floor10(investable * frac))}; mínimo útil {_t(min_action)}")
                 if allowed < min_action:
                     action = "wait_liquidity" if limited_by is None else "hold"
                     amount = ZERO
                     if limited_by is None:
                         need = min_action / frac
-                        reason = (f"El efectivo invertible ({_q(investable)}) no alcanza para una acción útil de al menos {_q(min_action)} "
+                        reason = (f"El efectivo invertible ({_t(investable)}) no alcanza para una acción útil de al menos {_t(min_action)} "
                                   f"sin pasar de {int(frac * 100)} % del invertible.")
                         risk = "Forzar la compra obligaría a tocar la reserva o a gastos próximos."
-                        alt = f"Esperar un aporte nuevo o menos dinero comprometido: se necesita invertible ≥ {_q(need)}."
+                        alt = f"Esperar un aporte nuevo o menos dinero comprometido: se necesita invertible ≥ {_t(need)}."
+                        wait_cond = f"el efectivo invertible llegue a CAD {_t(need)} (aporte nuevo o menos dinero comprometido)"
                     else:
                         reason = f"Comprar {inst['symbol']} llevaría a {limited_by} sobre su límite de {int(cap * 100)} %."
                         risk = "Concentración por emisor."
@@ -167,9 +174,9 @@ def decide(*, review_date: str, snapshot: dict, exposure: dict, policy: dict | N
                     amount = allowed
                     action = "invest" if allowed >= D(idea["target"]) else "invest_partial"
                     est_cost = (amount * D(limits["est_cost_bps"]) / Decimal(10000)).quantize(Decimal("0.01"))
-                    reason = (f"Hay {_q(investable)} invertibles después de reservar {_q(high)}; la idea {inst['symbol']} "
+                    reason = (f"Hay {_t(investable)} invertibles después de reservar {_t(high)}; la idea {inst['symbol']} "
                               f"respeta el mandato y el límite por emisor." + (" Se reduce el monto por el límite o la liquidez." if action == "invest_partial" else ""))
-                    risk = f"Caída del precio de {inst['symbol']} en el corto plazo; el costo estimado ({_q(est_cost)}) reduce el saldo desde el primer día."
+                    risk = f"Caída del precio de {inst['symbol']} en el corto plazo; el costo estimado ({_t(est_cost)}) reduce el saldo desde el primer día."
                     alt = "Dejar el dinero en efectivo una semana más y reconsiderar con una cotización nueva."
                     after = {i: issuers.get(i, ZERO) + amount * w for i, w in weights.items()}
                     impact = {
@@ -189,22 +196,22 @@ def decide(*, review_date: str, snapshot: dict, exposure: dict, policy: dict | N
                               "delta_cad": _q(amount * p - est_cost)})
     would_change = []
     if idea is not None:
-        would_change.append(f"Si el efectivo invertible baja de {_q(min_action / frac)} (hoy {_q(investable)}), la acción pasa a Esperar por liquidez.")
+        would_change.append(f"Si el efectivo invertible baja de {_t(min_action / frac)} (hoy {_t(investable)}), la acción pasa a Esperar por liquidez.")
     nxt = next((u for u in upcoming if D(u["amount"]) > 0), None)
     if nxt:
-        would_change.append(f"Si el gasto «{nxt['label']}» ({_q(D(nxt['amount']))}, vence {nxt['due_date'] or 'sin fecha'}) se adelanta o crece, "
-                            f"el invertible baja a {_q(max(investable - D(nxt['amount']), ZERO))}.")
+        would_change.append(f"Si el gasto «{nxt['label']}» ({_t(D(nxt['amount']))}, vence {nxt['due_date'] or 'sin fecha'}) se adelanta o crece, "
+                            f"el invertible baja a {_t(max(investable - D(nxt['amount']), ZERO))}.")
     if idea and idea.get("price_date"):
         exp = date.fromisoformat(idea["price_date"]) + timedelta(days=int(idea["fresh_days"]))
         would_change.append(f"La cotización de {idea['instrument']['symbol']} ({idea['price_date']}) vence el {exp.isoformat()}; después la conclusión queda condicional.")
     if max_issuer[0] and total:
         headroom = cap * total - max_issuer[1]
-        would_change.append(f"Si {max_issuer[0]} crece más de {_q(max(headroom, ZERO))} (hoy {(max_issuer[1] / total * 100):.1f} % vs límite {int(cap * 100)} %), la prioridad pasa a reducir.")
+        would_change.append(f"Si {max_issuer[0]} crece más de {_t(max(headroom, ZERO))} (hoy {(max_issuer[1] / total * 100):.1f} % vs límite {int(cap * 100)} %), la prioridad pasa a reducir.")
 
     next_review = (date.fromisoformat(review_date) + timedelta(days=7)).isoformat()
     reconsider = {"date": next_review, "condition": (idea or {}).get("review_event") or "Cambio material en liquidez, gastos o cotizaciones."}
     if action in ("wait_liquidity", "wait_data", "wait_policy"):
-        reconsider["condition"] = alt or reconsider["condition"]
+        reconsider["condition"] = wait_cond or alt or reconsider["condition"]
 
     conditional = bool(conditions) or bool(missing)
     return {

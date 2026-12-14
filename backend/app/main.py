@@ -129,8 +129,10 @@ def conn_for(space: str) -> Iterator[sqlite3.Connection]:
         raise HTTPException(404, "Ámbito no encontrado")
     c = db.connect(space)
     try:
-        if space == "demo" and not c.execute("SELECT 1 FROM settings WHERE key='seeded'").fetchone():
-            seed.seed_demo(c)
+        if space == "demo":
+            with db.INIT_LOCK:
+                if not c.execute("SELECT 1 FROM settings WHERE key='seeded'").fetchone():
+                    seed.seed_demo(c)
         yield c
     finally:
         c.close()
@@ -201,7 +203,8 @@ def create_app(static: bool = True) -> FastAPI:
 
     @app.get("/api/{space}/reviews")
     def list_reviews(space: SPACE, c: Conn) -> dict:
-        return {"reviews": reviews.log(c), "today": reviews.today_for(c, space)}
+        today = reviews.today_for(c, space)
+        return {"reviews": reviews.log(c), "today": today, "week_key": reviews.week_key(today)}
 
     @app.get("/api/{space}/reviews/{rid}")
     def get_review(space: SPACE, rid: int, c: Conn) -> dict:
@@ -436,13 +439,19 @@ def create_app(static: bool = True) -> FastAPI:
     def sim(space: SPACE, c: Conn) -> dict:
         return simulation.report(c, reviews.today_for(c, space))
 
+    @app.get("/api/import/template.csv")
+    def template() -> PlainTextResponse:
+        body = (csvimport.TEMPLATE)
+        return PlainTextResponse(body, media_type="text/csv; charset=utf-8", headers={"Content-Disposition": 'attachment; filename="plantilla-sintetica.csv"'})
+
     # --- demo -------------------------------------------------------------------------------------------------
     @app.post("/api/demo/advance")
     def advance() -> dict:
         c = db.connect("demo")
         try:
-            if not c.execute("SELECT 1 FROM settings WHERE key='seeded'").fetchone():
-                seed.seed_demo(c)
+            with db.INIT_LOCK:
+                if not c.execute("SELECT 1 FROM settings WHERE key='seeded'").fetchone():
+                    seed.seed_demo(c)
             return _wrap(lambda: seed.advance_demo(c))
         finally:
             c.close()

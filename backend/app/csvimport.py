@@ -24,6 +24,11 @@ TYPES = set(ledger.KINDS) - {"opening"} | {"opening"}
 FORMULA_CHARS = ("=", "+", "-", "@", "\t", "\r")
 
 
+TEMPLATE = (",".join(COLUMNS) + "\n"
+            "EJ-001,Hogar,Cuenta principal,Plataforma ficticia,2026-01-05,2026-01-05,contribution,,,CAD,,,500.00,,,Aporte de ejemplo\n"
+            "EJ-002,Hogar,Cuenta principal,Plataforma ficticia,2026-01-06,2026-01-08,buy,ETFX,TSX,CAD,etf,10,-250.00,0.00,,Compra de ejemplo (ficticia)\n")
+
+
 class ImportError_(ValueError):
     pass
 

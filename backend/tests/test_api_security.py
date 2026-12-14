@@ -129,3 +129,13 @@ def test_server_refuses_public_bind():
     import sys
     out = subprocess.run([sys.executable, "-m", "app", "--host", "0.0.0.0"], capture_output=True, text=True, cwd=Path(__file__).resolve().parents[1])  # noqa: S603
     assert out.returncode != 0 and "loopback" in (out.stderr + out.stdout)
+
+
+def test_first_start_concurrent_requests_do_not_race(client):
+    import concurrent.futures as cf
+    with cf.ThreadPoolExecutor(8) as ex:
+        codes = list(ex.map(lambda _: client.get("/api/demo/portfolio").status_code, range(16)))
+    assert set(codes) == {200}
+    c = db.connect("demo")
+    assert c.execute("SELECT COUNT(*) FROM accounts").fetchone()[0] == 2  # sembrado una sola vez
+    c.close()

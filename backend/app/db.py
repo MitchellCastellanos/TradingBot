@@ -2,10 +2,12 @@
 import os
 import sqlite3
 import sys
+import threading
 from datetime import UTC, datetime
 from pathlib import Path
 
 SPACES = ("demo", "own")
+INIT_LOCK = threading.RLock()  # serializa migración/siembra de una base nueva (primer arranque concurrente)
 MIGRATIONS = Path(__file__).parent / "migrations"
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -52,7 +54,8 @@ def connect(space: str) -> sqlite3.Connection:
     conn.execute("PRAGMA busy_timeout=5000")
     if new and os.name == "posix":
         os.chmod(p, 0o600)
-    migrate(conn)
+    with INIT_LOCK:
+        migrate(conn)
     return conn
 
 
@@ -64,6 +67,9 @@ def migrate(conn: sqlite3.Connection) -> None:
             continue
         conn.execute("BEGIN IMMEDIATE")
         try:
+            if conn.execute("SELECT 1 FROM schema_migrations WHERE name=?", (f.name,)).fetchone():
+                conn.execute("ROLLBACK")
+                continue
             for stmt in _split(f.read_text(encoding="utf-8")):
                 conn.execute(stmt)
             conn.execute("INSERT INTO schema_migrations VALUES(?,?)", (f.name, now_utc()))

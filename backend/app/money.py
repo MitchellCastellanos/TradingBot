@@ -33,3 +33,8 @@ def sq(x: Decimal) -> str:
     """Serializa cantidades (hasta 8 decimales, sin ceros sobrantes)."""
     t = format(x.quantize(QTY, rounding=ROUND_HALF_UP), "f")
     return t.rstrip("0").rstrip(".") if "." in t else t
+
+
+def t(x: Decimal) -> str:
+    """Formato para frases: CAD con separador de miles (1,300.00). Los campos de datos usan `s`."""
+    return f"{cad(x):,.2f}"

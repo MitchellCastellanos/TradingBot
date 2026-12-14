@@ -10,7 +10,7 @@ from . import ledger, valuation
 from .db import audit, now_utc
 from .engine import ACTION_LABELS, DEFAULT_LIMITS, ENGINE_VERSION, decide
 from .exposure import issuer_exposure
-from .money import ZERO, D, s
+from .money import ZERO, D, s, t
 
 TZ = ZoneInfo("America/Toronto")
 
@@ -121,16 +121,16 @@ def _changes(conn: sqlite3.Connection, g: dict, result: dict, review_date: str) 
                 "coverage": "parcial: faltan valuaciones" if g["snapshot"]["flags"]["partial"] else "completa",
                 "unreconciled_transfers": fl["unreconciled"]}
         if fl["contributions"] > 0:
-            facts.append((90, f"Entró un aporte de CAD {s(fl['contributions'])}. No cuenta como rendimiento."))
+            facts.append((90, f"Entró un aporte de CAD {t(fl['contributions'])}. No cuenta como rendimiento."))
         if fl["withdrawals"] > 0:
-            facts.append((90, f"Salió un retiro de CAD {s(fl['withdrawals'])}."))
+            facts.append((90, f"Salió un retiro de CAD {t(fl['withdrawals'])}."))
         c0 = D(json.loads(prev["payload_json"]).get("committed", prev["committed"]))
         c1 = g["committed"]["high"]
         if c1 != c0:
-            facts.append((100, f"El dinero comprometido pasó de CAD {s(c0)} a CAD {s(c1)}; el efectivo invertible pasó de CAD {prev['investable']} a CAD {g['snapshot']['investable']}."))
+            facts.append((100, f"El dinero comprometido pasó de CAD {t(c0)} a CAD {t(c1)}; el efectivo invertible pasó de CAD {t(D(prev['investable']))} a CAD {t(D(g['snapshot']['investable']))}."))
         if res != 0:
             sign = "+" if res > 0 else "−"
-            facts.append((85, f"Resultado de las inversiones: {sign}CAD {s(abs(res))} aparte de aportes y retiros."))
+            facts.append((85, f"Resultado de las inversiones: {sign}CAD {t(abs(res))} aparte de aportes y retiros."))
         p_iss = json.loads(prev["payload_json"]).get("top_issuer")
         top = g["exposure"]["issuers"][0] if g["exposure"]["issuers"] else None
         if p_iss and top and top["issuer"] == p_iss["issuer"]:
@@ -328,11 +328,11 @@ def reconcile(conn: sqlite3.Connection) -> int:
         tol = max(Decimal(1), amt * Decimal("0.02"))
         lo = (date.fromisoformat(e["executed_on"]) - timedelta(days=5)).isoformat()
         hi = (date.fromisoformat(e["executed_on"]) + timedelta(days=5)).isoformat()
-        for t in conn.execute("SELECT * FROM transactions WHERE kind IN ('buy','sell') AND source='csv' AND trade_date BETWEEN ? AND ? "
+        for tx in conn.execute("SELECT * FROM transactions WHERE kind IN ('buy','sell') AND source='csv' AND trade_date BETWEEN ? AND ? "
                               "AND (? IS NULL OR instrument_id=?) AND id NOT IN (SELECT matched_txn_id FROM executions WHERE matched_txn_id IS NOT NULL)",
                               (lo, hi, e["instrument_id"], e["instrument_id"])).fetchall():
-            if abs(abs(D(t["amount"])) - amt) <= tol:
-                conn.execute("UPDATE executions SET matched_txn_id=? WHERE id=?", (t["id"], e["id"]))
+            if abs(abs(D(tx["amount"])) - amt) <= tol:
+                conn.execute("UPDATE executions SET matched_txn_id=? WHERE id=?", (tx["id"], e["id"]))
                 n += 1
                 break
     return n

@@ -1,0 +1,33 @@
+# TradingBot — revisión semanal del hogar (M1)
+
+App **local y privada** para responder cada semana: *«Con el dinero disponible y lo ya invertido, ¿qué haríamos hoy y qué tendría que cambiar para hacer algo distinto?»* — y, al volver, *qué decidimos, qué cambió y si toca revisar*.
+No ejecuta operaciones, no usa LLM, no envía datos a terceros. **La demo usa solo cifras ficticias.** No es asesoría financiera.
+
+## Instalar y ejecutar (Python 3.11+, Node 20+)
+**macOS / Linux**
+```bash
+scripts/setup.sh
+scripts/run.sh          # http://127.0.0.1:8765
+```
+**Windows (PowerShell)**
+```powershell
+scripts\setup.ps1
+scripts\run.ps1
+```
+Abre `http://127.0.0.1:8765`: la demo se siembra sola (semana 1: «Invertir CAD 200»). En «Revisión» → *Herramientas de la demo* → **Avanzar a la semana siguiente** (gasto adelantado, reserva CAD 1,300 → «Esperar por liquidez»). **Reiniciar demo** solo afecta al espacio Demo.
+Desarrollo: `cd backend && .venv/bin/python -m app` y `cd frontend && TRADINGBOT_DEV=1 …` (ver `frontend/vite.config.ts`).
+
+## Datos propios, CSV y respaldo
+- Los datos viven fuera de Git: `~/.tradingbot` (Windows: `%LOCALAPPDATA%\TradingBot`) o `TRADINGBOT_DATA_DIR` (se rechaza si cae dentro del repo).
+- CSV normalizado: `fixtures/sample_import.csv` o descarga la plantilla en Cartera → Importar CSV. Vista previa → confirmación atómica e idempotente. **No es un formato oficial de Wealthsimple** (verificación pendiente, ver `docs/sources.md`).
+- Respaldo/restauración (detén el servidor antes): `python -m app.backup create --space own` y `python -m app.backup restore --file <respaldo> --to <ruta nueva>` desde `backend/`.
+
+## Pruebas
+```bash
+cd backend && .venv/bin/python -m pytest -W ignore && .venv/bin/ruff check . ../scripts
+cd frontend && npm run typecheck && npm run lint && npm run build
+cd e2e && TB_PYTHON=../backend/.venv/bin/python npx playwright test --trace off   # (opcional) PW_CHROMIUM=/ruta/a/chromium
+python3 scripts/check_repo_hygiene.py
+```
+## Documentación
+`docs/discovery.md` (alcance, preguntas, mejoras) · `docs/architecture.md` (arquitectura y decisiones) · `docs/sources.md` · `docs/standards/` (registros GABAN: perfil, seguridad, marketing, controles, release, excepciones) · `fixtures/expected_demo.json` (resultados esperados congelados).

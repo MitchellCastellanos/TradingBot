@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { demoOnly } from "./api";
 import type { Space } from "./api";
 import { Notice } from "./ui";
 import Log from "./pages/Log";
@@ -22,6 +23,8 @@ function readTab(): Tab {
 export default function App() {
   const [tab, setTab] = useState<Tab>(readTab());
   const [space, setSpace] = useState<Space>(() => (localStorage.getItem("tb.space") === "own" ? "own" : "demo"));
+  const [onlyDemo, setOnlyDemo] = useState(false);
+  useEffect(() => { void demoOnly().then((d) => { if (d) { setOnlyDemo(true); setSpace("demo"); } }); }, []);
   const [version, setVersion] = useState(0); // fuerza recarga tras acciones que cambian datos
 
   useEffect(() => {
@@ -48,7 +51,7 @@ export default function App() {
       <a className="skip" href="#contenido">Saltar al contenido</a>
       <header className="topbar">
         <span className="brand">TradingBot · revisión semanal</span>
-        <fieldset className="spaces">
+        {onlyDemo ? <span className="badge">Demo pública · datos ficticios</span> : <fieldset className="spaces">
           <legend>Espacio de datos</legend>
           {(["demo", "own"] as Space[]).map((s) => (
             <label key={s}>
@@ -56,7 +59,7 @@ export default function App() {
               <span>{s === "demo" ? "Demo" : "Datos propios"}</span>
             </label>
           ))}
-        </fieldset>
+        </fieldset>}
       </header>
       <div className={`origin ${space}`} role="note">
         {space === "demo"

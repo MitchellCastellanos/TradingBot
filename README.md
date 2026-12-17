@@ -31,3 +31,8 @@ python3 scripts/check_repo_hygiene.py
 ```
 ## Documentación
 `docs/discovery.md` (alcance, preguntas, mejoras) · `docs/architecture.md` (arquitectura y decisiones) · `docs/sources.md` · `docs/standards/` (registros GABAN: perfil, seguridad, marketing, controles, release, excepciones) · `fixtures/expected_demo.json` (resultados esperados congelados).
+
+## Demo pública con clave (opcional, datos ficticios)
+Solo para mostrar el flujo a otra persona. **Nunca con datos reales**: el espacio «Datos propios» queda desactivado.
+Variables: `TRADINGBOT_PUBLIC_DEMO=1`, `TRADINGBOT_ACCESS_PASSWORD` (≥12 caracteres, como secreto del host), `TRADINGBOT_ALLOWED_HOSTS` (dominio público).
+El `Dockerfile` la empaqueta; requiere HTTPS del host, **una sola instancia** y un volumen en `/data`. El estado de la demo es compartido (un solo SQLite).

@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import csvimport, db, ledger, reviews, seed, simulation
 from .exposure import issuer_exposure
 from .money import D, s
-from .security import Guard, new_token
+from .security import Guard, new_token, public_demo
 
 log = logging.getLogger("tradingbot")
 DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
@@ -125,7 +125,7 @@ class ResetIn(Model):
 
 
 def conn_for(space: str) -> Iterator[sqlite3.Connection]:
-    if space not in db.SPACES:
+    if space not in db.SPACES or (space != "demo" and public_demo()):
         raise HTTPException(404, "Ámbito no encontrado")
     c = db.connect(space)
     try:
@@ -184,13 +184,14 @@ def create_app(static: bool = True) -> FastAPI:
     @app.get("/api/session")
     def session() -> dict:
         out = {}
-        for sp in db.SPACES:
+        for sp in (("demo",) if public_demo() else db.SPACES):
             c = db.connect(sp) if sp == "own" or db.db_path(sp).exists() else None
             out[sp] = reviews.today_for(c, sp) if c else None
             if c:
                 c.close()
-        return {"csrf": token, "today": out, "timezone": "America/Toronto", "currency": "CAD",
-                "storage": "Los datos viven solo en este dispositivo (SQLite local, fuera de Git)."}
+        return {"csrf": token, "today": out, "timezone": "America/Toronto", "currency": "CAD", "demo_only": public_demo(),
+                "storage": ("Demo pública con datos ficticios. No ingreses datos reales." if public_demo()
+                            else "Los datos viven solo en este dispositivo (SQLite local, fuera de Git).")}
 
     # --- revisión ---------------------------------------------------------------------------------------------
     @app.post("/api/{space}/reviews/open")

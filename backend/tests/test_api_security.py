@@ -153,3 +153,60 @@ def test_static_path_traversal_cannot_read_outside_dist(tmp_path, monkeypatch):
             r = c.get(p)
             assert "no-debe-salir" not in r.text
         assert c.get("/").text == "<html>app</html>"
+
+
+# --- demo pública (clave, hosts, sin Datos propios) ---------------------------------------------------------------
+import base64  # noqa: E402
+
+
+def _pub(monkeypatch):
+    monkeypatch.setenv("TRADINGBOT_PUBLIC_DEMO", "1")
+    monkeypatch.setenv("TRADINGBOT_ACCESS_PASSWORD", "clave-ficticia-123")
+    monkeypatch.setenv("TRADINGBOT_ALLOWED_HOSTS", "demo.example.com")
+    return TestClient(create_app(static=False), base_url="https://demo.example.com")
+
+
+def _auth(pw):
+    return {"Authorization": "Basic " + base64.b64encode(f"gaby:{pw}".encode()).decode()}
+
+
+def test_public_demo_requires_password(monkeypatch):
+    c = _pub(monkeypatch)
+    assert c.get("/api/session").status_code == 401
+    assert c.get("/api/session", headers=_auth("incorrecta-xxxx")).status_code == 401
+    r = c.get("/api/session", headers=_auth("clave-ficticia-123"))
+    assert r.status_code == 200 and r.json()["demo_only"] is True
+    assert c.get("/api/health").status_code == 200
+
+
+def test_public_demo_blocks_own_space_and_foreign_host(monkeypatch):
+    c = _pub(monkeypatch)
+    h = _auth("clave-ficticia-123")
+    assert c.get("/api/own/portfolio", headers=h).status_code == 404
+    assert c.get("/api/demo/portfolio", headers=h).status_code == 200
+    bad = TestClient(create_app(static=False), base_url="https://evil.example.org")
+    assert bad.get("/api/session", headers=h).status_code == 400
+
+
+def test_public_demo_post_needs_csrf_and_same_origin(monkeypatch):
+    c = _pub(monkeypatch)
+    h = _auth("clave-ficticia-123")
+    assert c.post("/api/demo/reviews/open", headers=h).status_code == 403
+    tok = c.get("/api/session", headers=h).json()["csrf"]
+    assert c.post("/api/demo/reviews/open", headers={**h, "X-CSRF-Token": tok, "Origin": "https://evil.example.org"}).status_code == 403
+    assert c.post("/api/demo/reviews/open", headers={**h, "X-CSRF-Token": tok, "Origin": "https://demo.example.com"}).status_code == 200
+
+
+def test_public_demo_refuses_weak_config(monkeypatch):
+    import pytest
+
+    from app import security
+    monkeypatch.setenv("TRADINGBOT_PUBLIC_DEMO", "1")
+    monkeypatch.setenv("TRADINGBOT_ACCESS_PASSWORD", "corta")
+    with pytest.raises(SystemExit):
+        security.check_public_config()
+
+
+def test_default_mode_unchanged(monkeypatch):
+    c = TestClient(create_app(static=False), base_url="http://localhost:8765")
+    assert c.get("/api/session").json()["demo_only"] is False

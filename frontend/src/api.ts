@@ -18,6 +18,14 @@ async function token(): Promise<string> {
   return csrf;
 }
 
+export async function demoOnly(): Promise<boolean> {
+  try {
+    return Boolean((await (await fetch("/api/session")).json()).demo_only);
+  } catch {
+    return false;
+  }
+}
+
 function detail(body: J, status: number): string {
   const d = body?.detail;
   if (typeof d === "string") return d;

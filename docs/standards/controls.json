@@ -346,14 +346,15 @@
       "scope": "IA/agentes + ejecutor automático",
       "owner": "Mitchell",
       "invariant": "Cálculos, límites y permisos en código; la IA (futura) solo propone; el ejecutor nunca opera sin reglas locales + política Privy",
-      "test": "executor/test/*.test.ts (74): risk, engine, privy, telegram, config",
+      "test": "executor/test/*.test.ts (89); backend test_api_security (contrato)",
       "status": "PARTIAL",
       "evidence": [
-        "cd executor && npx vitest run → 74 passed (dobles de prueba; sin llamadas reales)",
-        "npx tsc --noEmit → OK"
+        "cd executor && npx vitest run → 89 passed (dobles de prueba; sin llamadas reales)",
+        "cd backend pytest → pasa (incluye contrato status.json y control.json con ejemplo generado por el TypeScript)",
+        "Integración real de procesos (ejecutor TS + app Python): estado publicado y pausa/reanudación aplicadas en ≤5 s (2026-12-18)"
       ],
       "result": "PARTIAL",
-      "date": "2026-12-14",
+      "date": "2026-12-18",
       "environment": "cloud container Linux 6.18, Python 3.13.18, Node 22.23.5, Chromium 1.63 (Playwright)",
       "commit": "cc531dfd3e1f05e7530c99be0259ce726adb7004",
       "reason": "Capa IA aún no implementada; ejecutor solo probado con dobles. Excepción EX-01/EX-02 en exceptions.md",

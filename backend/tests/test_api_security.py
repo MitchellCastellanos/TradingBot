@@ -248,3 +248,62 @@ def test_demo_reset_concurrent_with_reads_does_not_race(client):
     [t.start() for t in ts]
     [t.join() for t in ts]
     assert errs == []
+
+
+# --- ejecutor real: contrato status.json / control.json (el ejemplo lo genera el código TypeScript del ejecutor) ---
+def _fresh_status(data_dir, **over):
+    import json
+    from datetime import UTC, datetime
+    raw = json.loads((Path(__file__).resolve().parents[2] / "fixtures" / "executor_status_sample.json").read_text())
+    raw["updated"] = datetime.now(UTC).isoformat()
+    raw.update(over)
+    d = data_dir / "executor"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "status.json").write_text(json.dumps(raw))
+    return d
+
+
+def test_executor_own_not_connected_without_status(client):
+    assert client.get("/api/own/executor").json()["connected"] is False
+
+
+def test_executor_own_reads_status_contract(client):
+    _fresh_status(db.data_dir())
+    d = client.get("/api/own/executor").json()
+    assert d["connected"] is True and d["demo"] is False and d["stale"] is False
+    assert d["live"] is False and d["killed"] is False and d["wallet_usdc"] == "120.00"
+    assert d["limits"]["per_trade_usdc"] == "25.000000" and d["limits"]["max_positions"] == 3
+    assert d["request"]["remote"] is True and d["request"]["timeout_s"] == 30 and "Comprar" in d["request"]["summary"]
+    assert d["last_ops"][0]["state"] == "DRY_RUN_OK"
+
+
+def test_executor_status_stale_corrupt_and_hostile(client):
+    import json
+    d = _fresh_status(db.data_dir(), updated="2020-01-01T00:00:00+00:00")
+    out = client.get("/api/own/executor").json()
+    assert out["connected"] is True and out["stale"] is True and "señales de vida" in out["message"]
+    (d / "status.json").write_text("{no json")
+    assert client.get("/api/own/executor").json()["connected"] is False
+    _fresh_status(db.data_dir(), limits={"per_trade_usdc": "<script>", "max_positions": "x"}, mode="HACK")
+    out = client.get("/api/own/executor").json()
+    assert out["mode"] == "APPROVAL" and out["limits"]["per_trade_usdc"] == "0" and out["limits"]["max_positions"] == 0
+    (d / "status.json").write_text(json.dumps({"updated": "2099-01-01T00:00:00+00:00", "x": "a" * 300_000}))
+    assert client.get("/api/own/executor").json()["connected"] is False  # demasiado grande
+
+
+def test_executor_control_writes_request_and_demo_is_visual_only(client):
+    import json
+    csrf = {"X-CSRF-Token": client.get("/api/session").json()["csrf"], "Origin": "http://localhost:8765"}
+    assert client.post("/api/demo/executor/control", json={"killed": True}, headers=csrf).status_code == 409
+    assert client.post("/api/own/executor/control", json={"killed": True}, headers=csrf).status_code == 409  # sin ejecutor
+    d = _fresh_status(db.data_dir())
+    assert client.post("/api/own/executor/control", json={"killed": "true"}, headers=csrf).status_code == 422  # estricto
+    assert client.post("/api/own/executor/control", json={"killed": True, "extra": 1}, headers=csrf).status_code == 422
+    assert client.post("/api/own/executor/control", json={"killed": True}, headers={"X-CSRF-Token": "", "Origin": "http://localhost:8765"}).status_code == 403  # sin CSRF
+    r = client.post("/api/own/executor/control", json={"killed": True}, headers=csrf)
+    assert r.status_code == 200
+    c = json.loads((d / "control.json").read_text())
+    assert c["killed"] is True and c["ts"]
+    import os
+    if os.name == "posix":
+        assert (d / "control.json").stat().st_mode & 0o777 == 0o600

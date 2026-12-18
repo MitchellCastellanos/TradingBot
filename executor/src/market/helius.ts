@@ -13,6 +13,15 @@ export class HeliusClient {
   }
   private get rpcUrl(): string { return `https://mainnet.helius-rpc.com/?api-key=${this.o.apiKey}`; }
 
+  /** Saldo USDC de una dirección (suma de cuentas de token), como texto con 2 decimales; null si no se puede leer. */
+  async usdcBalance(owner: string, usdcMint: string): Promise<string | null> {
+    try {
+      const r = await this.rpc<{ value: { account: { data: { parsed: { info: { tokenAmount: { uiAmountString?: string } } } } } }[] }>("getTokenAccountsByOwner", [owner, { mint: usdcMint }, { encoding: "jsonParsed" }]);
+      const total = r.value.reduce((a, v) => a + Number(v.account.data.parsed.info.tokenAmount.uiAmountString ?? 0), 0);
+      return Number.isFinite(total) ? total.toFixed(2) : null;
+    } catch { return null; }
+  }
+
   async rpc<T>(method: string, params: unknown[]): Promise<T> {
     const r = await this.f(this.rpcUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(15_000) });
     const j = (await r.json()) as { result?: T; error?: { message: string } };

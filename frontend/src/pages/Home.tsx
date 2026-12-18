@@ -12,10 +12,10 @@ const MISSIONS = [
   { t: "Revisar nuestra estrategia", done: false },
 ];
 
-export default function Home({ space, killed, onKill }: { space: Space; killed: boolean; onKill: () => void }) {
+export default function Home({ space, ex: exProp, killed, onKill }: { space: Space; ex: J | null; killed: boolean; onKill: () => void }) {
+  const ex: J = exProp ?? { connected: false, message: "Estado del ejecutor no disponible." };
   const [p, setP] = useState<J | null>(null);
   const [hist, setHist] = useState<{ date: string; total: number }[]>([]);
-  const [ex, setEx] = useState<J | null>(null);
   const [rev, setRev] = useState<J | null>(null);
   const [pol, setPol] = useState<J | null>(null);
   const [ideas, setIdeas] = useState(0);
@@ -23,11 +23,11 @@ export default function Home({ space, killed, onKill }: { space: Space; killed: 
 
   useEffect(() => {
     void (async () => {
-      const [pf, h, e, rv, po, id] = await Promise.all([
-        api(`${sp(space)}/portfolio`), api(`${sp(space)}/history`), api(`${sp(space)}/executor`),
+      const [pf, h, rv, po, id] = await Promise.all([
+        api(`${sp(space)}/portfolio`), api(`${sp(space)}/history`),
         api(`${sp(space)}/reviews`), api(`${sp(space)}/policy`), api(`${sp(space)}/ideas`),
       ]);
-      setP(pf); setEx(e); setPol(po); setIdeas((id.ideas ?? []).filter((i: J) => i.status === "active").length);
+      setP(pf); setPol(po); setIdeas((id.ideas ?? []).filter((i: J) => i.status === "active").length);
       setHist(h.points.map((x: J) => ({ date: x.date, total: Number(x.total) })));
       setRev(rv.reviews.find((r: J) => r.week_key === rv.week_key && r.status === "current") ?? null);
     })();
@@ -37,7 +37,7 @@ export default function Home({ space, killed, onKill }: { space: Space; killed: 
     setNote(k === "approved" ? "Demo: aprobaste la solicitud. En simulación no se movió dinero." : k === "rejected" ? "Rechazaste la solicitud: no se hizo nada." : "La solicitud venció sin respuesta: no se hizo nada.");
   }, []);
 
-  if (!p || !ex) return <Loading what="el inicio" />;
+  if (!p) return <Loading what="el inicio" />;
   const snap = p.snapshot;
   const cash = Number(snap.cash_settled), total = Number(snap.total);
   const crypto = snap.positions.filter((x: J) => x.kind === "crypto").reduce((a: number, x: J) => a + Number(x.value ?? 0), 0);

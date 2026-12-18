@@ -13,10 +13,10 @@ from typing import Annotated, Any, Literal
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from . import csvimport, db, ledger, reviews, seed, simulation
-from .executor_view import executor_view
+from .executor_view import executor_view, request_kill
 from .exposure import issuer_exposure
 from .money import D, s
 from .security import Guard, new_token, public_demo
@@ -100,6 +100,10 @@ class Limits(Model):
     max_action_fraction: Annotated[Decimal, Field(gt=0, le=1)] = Decimal("0.5")
     est_cost_bps: Annotated[Decimal, Field(ge=0, le=1000)] = Decimal(50)
     tactical_budget_cad: Annotated[Decimal, Field(ge=0, le=1_000_000)] = Decimal(0)
+
+
+class KillIn(Model):
+    killed: StrictBool
 
 
 class PolicyIn(Model):
@@ -283,6 +287,16 @@ def create_app(static: bool = True) -> FastAPI:
     @app.get("/api/{space}/executor")
     def executor(space: SPACE, c: Conn) -> dict:  # noqa: ARG001
         return executor_view(space)
+
+    @app.post("/api/{space}/executor/control")
+    def executor_control(space: SPACE, body: KillIn) -> dict:
+        if space == "demo":
+            raise HTTPException(409, "En la demo el freno es solo visual: no hay ejecutor conectado.")
+        try:
+            request_kill(body.killed)
+        except FileNotFoundError as e:
+            raise HTTPException(409, "El ejecutor no está conectado (no hay estado publicado).") from e
+        return {"ok": True, "requested": "pausar compras" if body.killed else "reanudar compras"}
 
     @app.post("/api/{space}/manual/cash")
     def manual_cash(space: SPACE, body: CashIn, c: Conn) -> dict:

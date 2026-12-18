@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { demoOnly } from "./api";
-import type { Space } from "./api";
+import { api, ApiError, demoOnly, sp } from "./api";
+import type { J, Space } from "./api";
 import { Notice } from "./ui";
+import { ExecutorChip } from "./executor";
 import Crypto from "./pages/Crypto";
 import Home from "./pages/Home";
 import Log from "./pages/Log";
@@ -46,8 +47,23 @@ export default function App() {
     localStorage.setItem("tb.space", s);
     setSpace(s);
   };
-  // Demo: el "freno" es solo de interfaz. Con el ejecutor real, esto escribirá su kill switch.
-  const [killed, setKilled] = useState(false);
+  // Estado del ejecutor (se refresca cada 4 s). En Demo el "freno" es solo visual; en Datos propios se pide al ejecutor real.
+  const [ex, setEx] = useState<J | null>(null);
+  const [demoKilled, setDemoKilled] = useState(false);
+  useEffect(() => {
+    let live = true;
+    const load = () => api(`${sp(space)}/executor`).then((d) => { if (live) setEx(d); }).catch(() => { if (live) setEx(null); });
+    void load();
+    const t = setInterval(() => void load(), 4000);
+    return () => { live = false; clearInterval(t); };
+  }, [space]);
+  const killed = space === "demo" ? demoKilled : Boolean(ex?.killed);
+  const toggleKill = () => {
+    if (space === "demo") { setDemoKilled((k) => !k); return; }
+    void api(`${sp(space)}/executor/control`, { json: { killed: !killed } })
+      .then(() => setFlash(!killed ? "Pausa de compras solicitada. El ejecutor la aplica en unos segundos (las salidas siguen activas)." : "Reanudación solicitada."))
+      .catch((e) => setFlash(e instanceof ApiError ? e.message : "No se pudo enviar la petición al ejecutor."));
+  };
   const [flash, setFlash] = useState<string | null>(null);
   const refresh = (msg?: string) => { setFlash(msg ?? null); setVersion((v) => v + 1); };
   const key = `${space}-${version}`;
@@ -57,9 +73,9 @@ export default function App() {
       <a className="skip" href="#contenido">Saltar al contenido</a>
       <header className="topbar">
         <span className="brand"><span aria-hidden="true">◉</span> TradingBot · copiloto de inversión</span>
-        {space === "demo" && <span className="topact">
-          <span className={`xchip ${killed ? "stop" : "sim"}`}>{killed ? <><span aria-hidden="true">■</span> Detenido</> : <><span aria-hidden="true">⚗</span> SIMULACIÓN<span className="sx"> · no mueve dinero</span></>}</span>
-          <button className="btn stop sm" aria-pressed={killed} onClick={() => setKilled((k) => !k)}>
+        {ex?.connected && <span className="topact">
+          <ExecutorChip ex={ex} killed={killed} />
+          <button className="btn stop sm" aria-pressed={killed} onClick={toggleKill}>
             <span aria-hidden="true">⏻</span> {killed ? "Reanudar" : "Detener todo"}
           </button>
         </span>}
@@ -92,8 +108,8 @@ export default function App() {
       </nav>
       <main id="contenido" tabIndex={-1}>
         {flash && <Notice kind="ok">{flash}</Notice>}
-        {tab === "inicio" && <Home key={key} space={space} killed={killed} onKill={() => setKilled((k) => !k)} />}
-        {tab === "cripto" && <Crypto key={key} space={space} killed={killed} onKill={() => setKilled((k) => !k)} />}
+        {tab === "inicio" && <Home key={key} space={space} ex={ex} killed={killed} onKill={toggleKill} />}
+        {tab === "cripto" && <Crypto key={key} space={space} ex={ex} killed={killed} onKill={toggleKill} />}
         {tab === "revision" && <Review key={key} space={space} onChange={refresh} />}
         {tab === "cartera" && <Portfolio key={key} space={space} onChange={refresh} />}
         {tab === "bitacora" && <Log key={key} space={space} />}

@@ -13,8 +13,10 @@ import { HeliusClient } from "./market/helius.ts";
 import { DryRunAutoApprover } from "./approval/approver.ts";
 import { TelegramBot } from "./approval/telegram.ts";
 import { drainInbox } from "./strategy/inbox.ts";
+import { runStrategyCycle } from "./strategy/runner.ts";
+import { applyControl, buildStatus, writeStatus, type Pending } from "./status.ts";
 import { SignalSchema, type Approver } from "./strategy/types.ts";
-import { baseToUsdc } from "./config/index.ts";
+import { baseToUsdc, USDC_MINT } from "./config/index.ts";
 
 function privyClient(cfg: Config, log: Logger): PrivyClient {
   const p = cfg.privy;
@@ -57,9 +59,17 @@ async function runtime(cfg: Config) {
     });
     approver = telegram;
   }
+  const pending: { cur: Pending } = { cur: null };
+  const inner = approver;
+  approver = {
+    async ask(summary: string, timeoutS: number) {
+      pending.cur = { id: String(Date.now()), summary, since: new Date().toISOString(), timeoutS };
+      try { return await inner.ask(summary, timeoutS); } finally { pending.cur = null; }
+    },
+  };
   const engine = new Engine({ cfg, journal, jupiter, signer, approver, helius, log });
   engineRef.e = engine;
-  return { log, journal, engine, telegram, helius, signer };
+  return { log, journal, engine, telegram, helius, signer, jupiter, pending };
 }
 
 function statusText(journal: Journal, cfg: Config): string {
@@ -102,13 +112,22 @@ async function main(): Promise<void> {
     rt.journal.close();
     process.exit(0);
   }
-  if (cmd !== "start") { console.log("Uso: start | signal '<json>' | status | kill | resume | policy | policy:create --yes | wallet:create --yes"); return; }
+  if (cmd === "strategy:check") {
+    // Evalúa UNA vez con precios reales de Jupiter (cotización, sin firmar ni operar) y muestra el razonamiento.
+    const hist = rt.journal.prices(cfg.risk.allowedMints[0]!, 0).length;
+    const res = await runStrategyCycle({ cfg: { ...cfg, dryRun: true }, journal: rt.journal, jupiter: rt.jupiter, engine: { handleSignal: async (s) => ({ tradeId: 0, state: "DRY_RUN_OK" as const, detail: `señal ${s.id} (no enviada)` }) }, log: rt.log });
+    console.log(JSON.stringify({ muestras_previas: hist, resultado: res }, null, 2));
+    return;
+  }
+  if (cmd !== "start") { console.log("Uso: start | strategy:check | signal '<json>' | status | kill | resume | policy | policy:create --yes | wallet:create --yes"); return; }
 
   rt.log.info("ejecutor iniciado", { dryRun: cfg.dryRun, mode: cfg.mode, exitMode: cfg.exitMode });
   const ac = new AbortController();
   let busy = false;
   const guard = (fn: () => Promise<void>) => async () => { if (busy) return; busy = true; try { await fn(); } catch (e) { rt.log.error("tarea falló", { err: (e as Error).message }); } finally { busy = false; } };
-  const timers = [
+  let walletUsdc: string | null = null;
+  let lastBal = 0;
+  const timers: ReturnType<typeof setInterval>[] = [
     setInterval(guard(async () => {
       for (const item of drainInbox(cfg.dataDir)) {
         if (item.signal) await rt.engine.handleSignal(item.signal);
@@ -116,7 +135,22 @@ async function main(): Promise<void> {
       }
     }), 2000),
     setInterval(guard(async () => { await rt.engine.runExitCycle(); }), cfg.exits.pollS * 1000),
+    // Puente con la app: publica el estado y aplica la petición de pausa/reanudación (archivos locales).
+    setInterval(() => {
+      if (!cfg.dryRun && rt.helius && rt.signer.address && Date.now() - lastBal > 30_000) {
+        lastBal = Date.now();
+        void rt.helius.usdcBalance(rt.signer.address, USDC_MINT).then((b) => { walletUsdc = b; });
+      }
+      try {
+        applyControl(cfg.dataDir, rt.journal, (on, why) => rt.engine.setKill(on, why));
+        writeStatus(cfg, buildStatus(cfg, rt.journal, rt.pending.cur, new Date(), walletUsdc));
+      } catch (e) { rt.log.error("estado no publicado", { err: (e as Error).message }); }
+    }, 3000),
   ];
+  if (cfg.strategy.enabled) {
+    rt.log.info("estrategia activada (retroceso con rebote)", { pollS: cfg.strategy.pollS });
+    timers.push(setInterval(guard(async () => { await runStrategyCycle({ cfg, journal: rt.journal, jupiter: rt.jupiter, engine: rt.engine, log: rt.log }); }), cfg.strategy.pollS * 1000));
+  }
   const stopWatch = rt.helius && rt.signer.address ? rt.helius.watchAccount(rt.signer.address, (lamports, slot) => rt.journal.event("wallet_balance", { lamports, slot })) : undefined;
   if (rt.telegram) void rt.telegram.poll(ac.signal);
   const shutdown = () => { ac.abort(); timers.forEach(clearInterval); stopWatch?.(); rt.journal.close(); rt.log.info("ejecutor detenido"); process.exit(0); };

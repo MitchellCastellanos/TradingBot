@@ -22,6 +22,8 @@ CREATE TABLE IF NOT EXISTS trades (
 CREATE TABLE IF NOT EXISTS positions (id INTEGER PRIMARY KEY, mint TEXT NOT NULL, amount TEXT NOT NULL, cost_usdc TEXT NOT NULL,
   peak_value_usdc TEXT NOT NULL, opened_ts TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'open');
 CREATE UNIQUE INDEX IF NOT EXISTS one_open_position_per_mint ON positions(mint) WHERE state='open';
+CREATE TABLE IF NOT EXISTS prices (id INTEGER PRIMARY KEY, mint TEXT NOT NULL, ts_ms INTEGER NOT NULL, price REAL NOT NULL);
+CREATE INDEX IF NOT EXISTS prices_mint_ts ON prices(mint, ts_ms);
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `;
 const COUNTED_FOR_SPEND = ["SIGNING", "EXECUTING", "EXECUTED", "UNKNOWN"];
@@ -39,6 +41,14 @@ export class Journal {
   }
   close(): void { this.db.close(); }
   private ts(): string { return this.now().toISOString(); }
+
+  addPrice(mint: string, price: number): void {
+    this.db.prepare("INSERT INTO prices (mint, ts_ms, price) VALUES (?,?,?)").run(mint, this.now().getTime(), price);
+  }
+  prices(mint: string, sinceMs: number): { ts: number; price: number }[] {
+    return (this.db.prepare("SELECT ts_ms, price FROM prices WHERE mint=? AND ts_ms>=? ORDER BY ts_ms").all(mint, sinceMs) as { ts_ms: number; price: number }[]).map((r) => ({ ts: r.ts_ms, price: r.price }));
+  }
+  prunePrices(olderThanMs: number): void { this.db.prepare("DELETE FROM prices WHERE ts_ms<?").run(olderThanMs); }
 
   event(kind: string, data: unknown, tradeId?: number): void {
     this.db.prepare("INSERT INTO events (ts, kind, trade_id, data) VALUES (?,?,?,?)").run(this.ts(), kind, tradeId ?? null, JSON.stringify(data ?? null));

@@ -1,11 +1,24 @@
 # Ejecutor Solana (cripto) — Jupiter + Privy + Helius + Telegram
 
 Ejecuta **solo cripto en Solana** (USDC ⇄ tokens permitidos). Acciones/ETF en brokers canadienses siguen siendo manuales: no hay API permitida para minoristas (ver `docs/product-plan-v2.md`).
-**Estado: probado únicamente con dobles de prueba (74 pruebas). Nunca se ha ejecutado contra Jupiter/Privy/Helius/Telegram reales.** Empieza SIEMPRE en `DRY_RUN=true`.
+**Estado: probado únicamente con dobles de prueba (89 pruebas). Nunca se ha ejecutado contra Jupiter/Privy/Helius/Telegram reales.** Empieza SIEMPRE en `DRY_RUN=true`.
 
 ## Cómo funciona
 `señal → reglas locales → GET /order (Jupiter, solo ruta Metis) → [Telegram: APROBAR/RECHAZAR en 30 s | AUTO] → orden fresca + revalidación → Privy firma (política) → POST /execute → diario SQLite`.
 Las salidas (take profit, stop loss, trailing) corren en un ciclo independiente y pueden ser `AUTO` aunque las entradas pidan aprobación; siguen funcionando con el kill switch activo (el kill solo pausa compras).
+
+## Estrategia de señales (retroceso con rebote) — `STRATEGY_ENABLED=true`
+Reglas fijas, sin IA y sin red en el cálculo (`src/strategy/signals.ts`). Cada `STRATEGY_POLL_S` s se toma el precio de una cotización de Jupiter (USDC→token, sin firmar), se guarda en el diario y se evalúa:
+1. hay historial suficiente (`STRATEGY_MIN_SAMPLES`), si no, **no opera a ciegas**;
+2. el precio bajó entre `STRATEGY_DIP_PCT` y `STRATEGY_MAX_DROP_PCT` % desde su máximo de `STRATEGY_LOOKBACK_H` h (descuento, pero no desplome);
+3. ya rebota ≥ `STRATEGY_BOUNCE_BPS` sobre su mínimo reciente (no es un "cuchillo cayendo").
+Si se cumple, entrega **una** señal por token y hora con la explicación en español; esa señal pasa por las mismas reglas de riesgo, la aprobación (Telegram) y la política de Privy que cualquier otra. Con posición abierta en ese token no vuelve a comprar. `npm run cli -- strategy:check` evalúa una vez con precios reales y muestra el razonamiento sin enviar nada. **No hay evidencia de que esta regla gane dinero**; es una regla simple y explicable para aprender y probar en simulación.
+
+## Conexión con la app (archivos locales, sin puertos)
+- El ejecutor publica `<datos>/executor/status.json` cada 3 s (modo, límites, gasto de hoy, solicitud pendiente, últimas operaciones, saldo USDC en modo real). Sin claves ni identificadores de billetera.
+- La app (Datos propios) lo lee y muestra Inicio/Cripto; si pasan >30 s sin actualizarse, avisa "sin señal de vida".
+- "Detener todo" en la app escribe `control.json`; el ejecutor lo aplica en ≤3 s (pausa **compras**; las salidas siguen). Quitar el freno también se pide desde la app. Las solicitudes se **aprueban en Telegram**, no en la web.
+- Arranque de ambos con la misma carpeta: `TRADINGBOT_DATA_DIR` igual (por defecto `~/.tradingbot`).
 
 ## Seguridad (qué te protege de verdad)
 1. **Tope real = saldo que depositas en la wallet operativa.** Fondea solo lo que puedas perder. Es el único límite que no depende de este código.

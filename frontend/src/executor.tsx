@@ -7,13 +7,33 @@ const usdc = (v: string | number) => `${Number(v).toFixed(2)} USDC`;
 /** Chip de estado: color + ícono + texto (no depende solo del color). */
 export function ExecutorChip({ ex, killed }: { ex: J | null; killed: boolean }) {
   if (!ex || !ex.connected) return <span className="xchip off"><span aria-hidden="true">○</span> Ejecutor no conectado</span>;
+  if (ex.stale) return <span className="xchip off"><span aria-hidden="true">⚠</span> Sin señal de vida</span>;
   if (killed) return <span className="xchip stop"><span aria-hidden="true">■</span> Detenido</span>;
   if (ex.live) return <span className="xchip live"><span aria-hidden="true">⚡</span> EN VIVO · dinero real</span>;
-  return <span className="xchip sim"><span aria-hidden="true">⚗</span> SIMULACIÓN · no mueve dinero</span>;
+  return <span className="xchip sim"><span aria-hidden="true">⚗</span> SIMULACIÓN<span className="sx"> · no mueve dinero</span></span>;
 }
 
 /** Cuenta regresiva de la solicitud. Al llegar a 0 expira (equivale a RECHAZAR: no se opera). */
-export function RequestCard({ ex, killed, onResolve }: { ex: J; killed: boolean; onResolve: (kind: "approved" | "rejected" | "expired") => void }) {
+/** Solicitud real: se aprueba en Telegram (canal seguro y autenticado); aquí solo se muestra. */
+function RemoteRequest({ ex }: { ex: J }) {
+  const r = ex.request;
+  const [left, setLeft] = useState(() => Math.max(0, r.timeout_s - Math.floor((Date.now() - Date.parse(r.since)) / 1000)));
+  useEffect(() => { const t = setInterval(() => setLeft((l) => Math.max(0, l - 1)), 1000); return () => clearInterval(t); }, []);
+  return (
+    <div className="card request">
+      <div className="card-h"><h3><span aria-hidden="true">⚡</span> Solicitud pendiente (cripto)</h3>
+        <span className="timer" role="timer" aria-label={`Quedan ${left} segundos`}>00:00:{String(left).padStart(2, "0")}</span></div>
+      <p className="req-t">{r.summary}</p>
+      <p className="notice info"><span aria-hidden="true">ℹ</span><span>Se aprueba o rechaza en <b>Telegram</b>. Si no respondes, no se opera.</span></p>
+    </div>
+  );
+}
+
+export function RequestCard(props: { ex: J; killed: boolean; onResolve: (kind: "approved" | "rejected" | "expired") => void }) {
+  return props.ex.request.remote ? <RemoteRequest ex={props.ex} /> : <DemoRequest {...props} />;
+}
+
+function DemoRequest({ ex, killed, onResolve }: { ex: J; killed: boolean; onResolve: (kind: "approved" | "rejected" | "expired") => void }) {
   const r = ex.request;
   const total = r.timeout_s as number;
   const [left, setLeft] = useState(total);
@@ -58,10 +78,12 @@ export function LimitsCard({ ex, killed, onKill }: { ex: J; killed: boolean; onK
     <div className="card">
       <div className="card-h"><h3><span aria-hidden="true">⚗</span> Estado del ejecutor (cripto)</h3></div>
       <p className="xmode"><ExecutorChip ex={ex} killed={killed} /></p>
+      {ex.message && <p className="notice warn" role="status"><span aria-hidden="true">⚠</span><span>{ex.message}</span></p>}
+      {ex.strategy_enabled && <p className="muted">Estrategia activa: retroceso con rebote (reglas fijas, sin IA).</p>}
       <p className="muted">Entradas: {ex.mode === "APPROVAL" ? "con tu aprobación" : "automáticas"} · Salidas: {ex.exit_mode === "AUTO" ? "automáticas" : "con aprobación"}</p>
       <div className="xrow">
         <figure className="ringfig">
-          <Ring fraction={1}><strong className="num">{Number(ex.wallet_usdc).toFixed(2)}</strong><span className="hint">USDC</span></Ring>
+          <Ring fraction={1}><strong className="num">{ex.wallet_usdc === null ? "—" : Number(ex.wallet_usdc).toFixed(2)}</strong><span className="hint">USDC</span></Ring>
           <figcaption>Máximo que puedes perder</figcaption>
         </figure>
         <div className="xlist">

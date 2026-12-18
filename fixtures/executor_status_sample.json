@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "updated": "2026-12-18T12:00:01.000Z",
+  "live": false,
+  "mode": "APPROVAL",
+  "exit_mode": "AUTO",
+  "killed": false,
+  "strategy_enabled": false,
+  "wallet_usdc": "120.00",
+  "limits": {
+    "per_trade_usdc": "25.000000",
+    "per_day_usdc": "50.000000",
+    "max_positions": 3,
+    "spent_today_usdc": "0.000000",
+    "open_positions": 0,
+    "price_impact_pct": "1",
+    "slippage_bps": 100,
+    "take_profit_pct": "20",
+    "stop_loss_pct": "10",
+    "trail_pct": "5"
+  },
+  "pending": {
+    "id": "1",
+    "summary": "Comprar 25.00 USDC de SOL (ficticio)",
+    "since": "2026-12-18T12:00:00.000Z",
+    "timeout_s": 30
+  },
+  "recent": [
+    {
+      "id": 1,
+      "ts": "2026-12-18T12:00:00.000Z",
+      "side": "buy",
+      "state": "DRY_RUN_OK",
+      "source": "estrategia-retroceso",
+      "reason": "Retroceso técnico (ficticio)",
+      "pnl": null
+    }
+  ]
+}

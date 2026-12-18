@@ -1,13 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
-import { api, sp, type J, type Space } from "../api";
+import { useCallback, useState } from "react";
+import type { J, Space } from "../api";
 import { LimitsCard, RequestCard } from "../executor";
 import { day } from "../format";
 import { Loading, Notice } from "../ui";
 
-export default function Crypto({ space, killed, onKill }: { space: Space; killed: boolean; onKill: () => void }) {
-  const [ex, setEx] = useState<J | null>(null);
+export default function Crypto({ ex, killed, onKill }: { space: Space; ex: J | null; killed: boolean; onKill: () => void }) {
   const [note, setNote] = useState<string | null>(null);
-  useEffect(() => { void api(`${sp(space)}/executor`).then(setEx); }, [space]);
   const resolve = useCallback((k: "approved" | "rejected" | "expired") => {
     setNote(k === "approved" ? "Demo: aprobaste. En simulación no se movió dinero." : "No se operó (rechazada o vencida).");
   }, []);

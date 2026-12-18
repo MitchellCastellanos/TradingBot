@@ -42,3 +42,11 @@ Decisión del usuario (2026-12-18, enmienda de "Sin LLM"): la futura capa de IA 
 
 ### Rutas nuevas (2026-12-18)
 `GET /api/{space}/history` (snapshots, solo lectura) y `GET /api/{space}/executor` (solo lectura): en Demo devuelve un guion ficticio sin secretos (`test_executor_view_is_demo_fixture_and_never_leaks_secrets`); en Datos propios dice "no conectado". El botón "Detener todo" de la demo es solo de interfaz; con el ejecutor real deberá escribir su kill switch (reevaluar entonces). Las peticiones al espacio demo se serializan con el reinicio (`DEMO_LOCK`) para evitar carreras que producían 500.
+
+### Ejecutor ↔ app y estrategia (2026-12-18)
+| Frontera | Riesgo | Control (prueba) |
+|---|---|---|
+| App ← `status.json` | archivo manipulado/enorme/obsoleto | límite 256 KB, solo números/enum validados, `stale` a los 30 s, sin secretos (`test_executor_status_stale_corrupt_and_hostile`, `strategy.test.ts`) |
+| App → `control.json` | pausa/reanudación no autorizada | ruta POST con CSRF + Origin, cuerpo estricto, 0600, solo compras, el ejecutor decide y registra (`test_executor_control_…`) |
+| Estrategia → señal | operar a ciegas / en desplome | historial mínimo, ventana, caída máxima, rebote, impacto de precio de la muestra, una señal por hora y token, pasa por riesgo+aprobación (`strategy.test.ts`) |
+Pendiente: aprobar desde la web (hoy solo Telegram) y prueba real de la estrategia con precios vivos en DRY_RUN.

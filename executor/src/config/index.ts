@@ -57,6 +57,15 @@ const Env = z.object({
   TRAIL_PCT: num("5"),
   EXIT_POLL_S: int("15"),
   ALLOWED_MINTS: z.string().default(SOL_MINT),
+  STRATEGY_ENABLED: z.enum(["true", "false"]).default("false"),
+  STRATEGY_POLL_S: int("60"),
+  STRATEGY_LOOKBACK_H: num("24"),
+  STRATEGY_DIP_PCT: num("5"),
+  STRATEGY_MAX_DROP_PCT: num("25"),
+  STRATEGY_MIN_SAMPLES: int("20"),
+  STRATEGY_BOUNCE_BPS: int("20"),
+  STRATEGY_AMOUNT_USDC: z.string().regex(/^\d+(\.\d{1,6})?$/).optional(),
+  TOKEN_DECIMALS: opt,
 });
 
 export type Config = {
@@ -80,12 +89,25 @@ export type Config = {
     allowedMints: string[];
   };
   exits: { takeProfitPct: number; stopLossPct: number; trailActivatePct: number; trailPct: number; pollS: number };
+  strategy: { enabled: boolean; pollS: number; lookbackH: number; dipPct: number; maxDropPct: number; minSamples: number; bounceBps: number; amountUsdc: bigint; decimals: Record<string, number> };
   approvalTimeoutS: number;
   dataDir: string;
   secrets: string[];
 };
 
 export class ConfigError extends Error {}
+
+/** Decimales por mint (SOL por defecto). Formato opcional: "mint:decimales,mint:decimales". */
+function parseDecimals(raw?: string): Record<string, number> {
+  const out: Record<string, number> = { [SOL_MINT]: 9 };
+  for (const part of (raw ?? "").split(",").map((x) => x.trim()).filter(Boolean)) {
+    const [m, d] = part.split(":");
+    const n = Number(d);
+    if (!m || !Number.isInteger(n) || n < 0 || n > 18) throw new ConfigError("TOKEN_DECIMALS inválido (usa mint:decimales).");
+    out[m] = n;
+  }
+  return out;
+}
 
 function resolveDataDir(explicit?: string): string {
   const base = explicit ? path.resolve(explicit) : path.join(os.homedir(), ".tradingbot");
@@ -144,6 +166,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     dryRunTaker: e.DRY_RUN_TAKER,
     risk,
     exits: { takeProfitPct: e.TAKE_PROFIT_PCT, stopLossPct: e.STOP_LOSS_PCT, trailActivatePct: e.TRAIL_ACTIVATE_PCT, trailPct: e.TRAIL_PCT, pollS: e.EXIT_POLL_S },
+    strategy: {
+      enabled: e.STRATEGY_ENABLED === "true", pollS: e.STRATEGY_POLL_S, lookbackH: e.STRATEGY_LOOKBACK_H, dipPct: e.STRATEGY_DIP_PCT,
+      maxDropPct: e.STRATEGY_MAX_DROP_PCT, minSamples: e.STRATEGY_MIN_SAMPLES, bounceBps: e.STRATEGY_BOUNCE_BPS,
+      amountUsdc: e.STRATEGY_AMOUNT_USDC ? usdcToBase(e.STRATEGY_AMOUNT_USDC) : risk.maxTradeUsdc,
+      decimals: parseDecimals(e.TOKEN_DECIMALS),
+    },
     approvalTimeoutS: e.APPROVAL_TIMEOUT_S,
     dataDir: resolveDataDir(e.TRADINGBOT_DATA_DIR),
     secrets: [e.JUPITER_API_KEY, e.HELIUS_API_KEY, e.PRIVY_APP_SECRET, e.PRIVY_AUTHORIZATION_KEY, e.TELEGRAM_BOT_TOKEN].filter((s): s is string => !!s),

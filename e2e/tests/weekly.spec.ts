@@ -17,7 +17,7 @@ for (const [name, size] of [["movil-375", { width: 375, height: 812 }], ["escrit
       const errors: string[] = [];
       page.on("pageerror", (e) => errors.push(String(e)));
       page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-      await page.goto("/");
+      await page.goto("/#/revision");
       await page.request.post("/api/demo/reset", { headers: { "X-CSRF-Token": (await (await page.request.get("/api/session")).json()).csrf }, data: { confirm: "REINICIAR DEMO" } });
       await page.reload();
 
@@ -99,7 +99,7 @@ for (const [name, size] of [["movil-375", { width: 375, height: 812 }], ["escrit
 
 test("teclado: foco visible, saltar al contenido y orden semántico", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto("/");
+  await page.goto("/#/revision");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Saltar al contenido" })).toBeFocused();
   const outline = await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle);
@@ -115,7 +115,7 @@ test("teclado: foco visible, saltar al contenido y orden semántico", async ({ p
 
 test("zoom 200 %: sin scroll lateral y acciones alcanzables", async ({ page }) => {
   await page.setViewportSize({ width: 640, height: 450 }); // 1280x900 a 200 %
-  await page.goto("/");
+  await page.goto("/#/revision");
   await page.request.post("/api/demo/reset", { headers: { "X-CSRF-Token": (await (await page.request.get("/api/session")).json()).csrf }, data: { confirm: "REINICIAR DEMO" } });
   await page.reload();
   await page.getByRole("button", { name: "Abrir la revisión de esta semana" }).click();
@@ -125,7 +125,7 @@ test("zoom 200 %: sin scroll lateral y acciones alcanzables", async ({ page }) =
 });
 
 test("aislamiento: Datos propios vacío no hereda la demo y espera sin política", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/#/revision");
   await page.getByLabel("Datos propios").check({ force: true });
   await page.getByRole("link", { name: "Cartera" }).first().click();
   await expect(page.getByText("Todavía no hay datos aquí")).toBeVisible();
@@ -142,3 +142,39 @@ test("estado de error recuperable: API caída muestra mensaje", async ({ page })
   await page.goto("/#/cartera");
   await expect(page.getByRole("alert")).toBeVisible();
 });
+
+for (const [name, size] of [["movil-375", { width: 375, height: 812 }], ["escritorio-1440", { width: 1440, height: 900 }]] as const) {
+  test.describe(`inicio ${name}`, () => {
+    test.use({ viewport: size });
+    test(`inicio con ejecutor en simulación y freno (${name})`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(String(e)));
+      page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+      await page.goto("/");
+      await expect(page).toHaveTitle(/Inicio · Demo/);
+      await expect(page.getByRole("heading", { name: "Hola, Mitch y Gaby" })).toBeVisible();
+      await expect(page.getByText("Distribución del portafolio")).toBeVisible();
+      await expect(page.getByText("SIMULACIÓN · no mueve dinero").first()).toBeVisible();
+      await expect(page.getByText("Comprar 25.00 USDC de SOL")).toBeVisible();
+      await expect(page.getByText("Máximo que puedes perder").first()).toBeVisible();
+      await noHScroll(page);
+      await axe(page, "inicio-home");
+      await page.screenshot({ path: `${SHOTS}/${name}-inicio.png`, fullPage: true });
+      // freno: bloquea aprobar y se puede reanudar
+      await page.getByRole("button", { name: /Detener todo/ }).first().click();
+      await expect(page.getByText("Detenido").first()).toBeVisible();
+      await expect(page.getByRole("button", { name: /Aprobar/ })).toBeDisabled();
+      await page.getByRole("button", { name: /Reanudar/ }).first().click();
+      await expect(page.getByRole("button", { name: /Aprobar/ })).toBeEnabled();
+      // rechazar no opera
+      await page.getByRole("button", { name: /Rechazar/ }).click();
+      await expect(page.getByRole("status").filter({ hasText: "no se hizo nada" })).toBeVisible();
+      await page.goto("/#/cripto");
+      await expect(page.getByRole("heading", { name: "Diario del ejecutor" })).toBeVisible();
+      await noHScroll(page);
+      await axe(page, "cripto");
+      await page.screenshot({ path: `${SHOTS}/${name}-cripto.png`, fullPage: true });
+      expect(errors).toEqual([]);
+    });
+  });
+}

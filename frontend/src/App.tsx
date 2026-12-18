@@ -2,14 +2,18 @@ import { useEffect, useState } from "react";
 import { demoOnly } from "./api";
 import type { Space } from "./api";
 import { Notice } from "./ui";
+import Crypto from "./pages/Crypto";
+import Home from "./pages/Home";
 import Log from "./pages/Log";
 import Portfolio from "./pages/Portfolio";
 import Profile from "./pages/Profile";
 import Review from "./pages/Review";
 
 const TABS = [
+  { id: "inicio", label: "Inicio", ico: "⌂", title: "Inicio" },
   { id: "revision", label: "Revisión", ico: "◎", title: "Revisión semanal" },
   { id: "cartera", label: "Cartera", ico: "▤", title: "Cartera" },
+  { id: "cripto", label: "Cripto", ico: "◈", title: "Cripto (ejecutor)" },
   { id: "bitacora", label: "Bitácora", ico: "☰", title: "Bitácora de decisiones" },
   { id: "perfil", label: "Perfil", ico: "◉", title: "Perfil y política" },
 ] as const;
@@ -17,7 +21,7 @@ type Tab = (typeof TABS)[number]["id"];
 
 function readTab(): Tab {
   const h = window.location.hash.replace("#/", "");
-  return (TABS.find((t) => t.id === h)?.id ?? "revision") as Tab;
+  return (TABS.find((t) => t.id === h)?.id ?? "inicio") as Tab;
 }
 
 export default function App() {
@@ -42,6 +46,8 @@ export default function App() {
     localStorage.setItem("tb.space", s);
     setSpace(s);
   };
+  // Demo: el "freno" es solo de interfaz. Con el ejecutor real, esto escribirá su kill switch.
+  const [killed, setKilled] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
   const refresh = (msg?: string) => { setFlash(msg ?? null); setVersion((v) => v + 1); };
   const key = `${space}-${version}`;
@@ -50,7 +56,13 @@ export default function App() {
     <div className="shell">
       <a className="skip" href="#contenido">Saltar al contenido</a>
       <header className="topbar">
-        <span className="brand">TradingBot · revisión semanal</span>
+        <span className="brand"><span aria-hidden="true">◉</span> TradingBot · copiloto de inversión</span>
+        {space === "demo" && <span className="topact">
+          <span className={`xchip ${killed ? "stop" : "sim"}`}>{killed ? <><span aria-hidden="true">■</span> Detenido</> : <><span aria-hidden="true">⚗</span> SIMULACIÓN<span className="sx"> · no mueve dinero</span></>}</span>
+          <button className="btn stop sm" aria-pressed={killed} onClick={() => setKilled((k) => !k)}>
+            <span aria-hidden="true">⏻</span> {killed ? "Reanudar" : "Detener todo"}
+          </button>
+        </span>}
         {onlyDemo ? <span className="badge">Demo pública · datos ficticios</span> : <fieldset className="spaces">
           <legend>Espacio de datos</legend>
           {(["demo", "own"] as Space[]).map((s) => (
@@ -64,7 +76,7 @@ export default function App() {
       <div className={`origin ${space}`} role="note">
         {space === "demo"
           ? "Demo: cifras 100 % ficticias. Nada de lo que veas aquí es dinero real y puedes reiniciarlo sin afectar tus datos."
-          : "Datos propios: viven solo en este dispositivo (base local fuera de Git). Esta app no ejecuta operaciones: tú las haces en tu plataforma."}
+          : "Datos propios: viven solo en este dispositivo (base local fuera de Git). Acciones y ETF: tú los ejecutas en tu plataforma. Cripto: solo si conectas el ejecutor (empieza en simulación)."}
       </div>
       <nav className="nav" aria-label="Principal">
         <ul>
@@ -80,6 +92,8 @@ export default function App() {
       </nav>
       <main id="contenido" tabIndex={-1}>
         {flash && <Notice kind="ok">{flash}</Notice>}
+        {tab === "inicio" && <Home key={key} space={space} killed={killed} onKill={() => setKilled((k) => !k)} />}
+        {tab === "cripto" && <Crypto key={key} space={space} killed={killed} onKill={() => setKilled((k) => !k)} />}
         {tab === "revision" && <Review key={key} space={space} onChange={refresh} />}
         {tab === "cartera" && <Portfolio key={key} space={space} onChange={refresh} />}
         {tab === "bitacora" && <Log key={key} space={space} />}

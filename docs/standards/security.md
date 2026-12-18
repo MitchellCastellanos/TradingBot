@@ -39,3 +39,6 @@ Reevaluación por proveedor/dato/ruta/credencial nuevos. Alcance: solo Solana (U
 | Señales → ejecutor | inyección | carpeta local (0700), JSON estricto (zod), ≤10 KB, id idempotente |
 Credenciales: variables de entorno (nunca en Git; `.gitignore` + `check_repo_hygiene.py`); logs sin montos ni secretos. **Tope real de fondos = saldo de la wallet operativa.** Kill switch (`/kill`) y resultado desconocido ⇒ kill automático. Diario SQLite en `~/.tradingbot/executor` (fuera del repo). Pendiente de verificar con servicios reales: ver `executor/README.md`.
 Decisión del usuario (2026-12-18, enmienda de "Sin LLM"): la futura capa de IA podrá ver datos completos (nunca credenciales/números de cuenta/frases de recuperación); su salida solo propone, el motor determinista y las políticas deciden. Ver `exceptions.md`.
+
+### Rutas nuevas (2026-12-18)
+`GET /api/{space}/history` (snapshots, solo lectura) y `GET /api/{space}/executor` (solo lectura): en Demo devuelve un guion ficticio sin secretos (`test_executor_view_is_demo_fixture_and_never_leaks_secrets`); en Datos propios dice "no conectado". El botón "Detener todo" de la demo es solo de interfaz; con el ejecutor real deberá escribir su kill switch (reevaluar entonces). Las peticiones al espacio demo se serializan con el reinicio (`DEMO_LOCK`) para evitar carreras que producían 500.

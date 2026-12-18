@@ -106,16 +106,19 @@ def advance_demo(conn: sqlite3.Connection) -> dict:
 
 
 def reset_demo() -> None:
-    p = db.db_path("demo")
-    for suffix in ("", "-wal", "-shm"):
-        f = p.with_name(p.name + suffix)
-        if f.exists():
-            f.unlink()
-    conn = db.connect("demo")
-    try:
-        seed_demo(conn)
-    finally:
-        conn.close()
+    # Bajo INIT_LOCK: una petición concurrente que abra la base nueva espera a que termine la siembra
+    # (si no, dos siembras simultáneas chocaban con UNIQUE / "database is locked").
+    with db.DEMO_LOCK, db.INIT_LOCK:
+        p = db.db_path("demo")
+        for suffix in ("", "-wal", "-shm"):
+            f = p.with_name(p.name + suffix)
+            if f.exists():
+                f.unlink()
+        conn = db.connect("demo")
+        try:
+            seed_demo(conn)
+        finally:
+            conn.close()
 
 
 def decimal(x: str) -> Decimal:

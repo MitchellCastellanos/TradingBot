@@ -1,4 +1,5 @@
 """API local de TradingBot M1. Todo el acceso a datos pasa por /api/{space}/… y se aplica en el servidor."""
+import contextlib
 import json
 import logging
 import sqlite3
@@ -15,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import csvimport, db, ledger, reviews, seed, simulation
+from .executor_view import executor_view
 from .exposure import issuer_exposure
 from .money import D, s
 from .security import Guard, new_token, public_demo
@@ -127,15 +129,17 @@ class ResetIn(Model):
 def conn_for(space: str) -> Iterator[sqlite3.Connection]:
     if space not in db.SPACES or (space != "demo" and public_demo()):
         raise HTTPException(404, "Ámbito no encontrado")
-    c = db.connect(space)
-    try:
-        if space == "demo":
-            with db.INIT_LOCK:
-                if not c.execute("SELECT 1 FROM settings WHERE key='seeded'").fetchone():
-                    seed.seed_demo(c)
-        yield c
-    finally:
-        c.close()
+    # Demo: las peticiones se serializan con el reinicio (que borra la base y su WAL) para no leer un archivo a medio borrar.
+    with db.DEMO_LOCK if space == "demo" else contextlib.nullcontext():
+        c = db.connect(space)
+        try:
+            if space == "demo":
+                with db.INIT_LOCK:
+                    if not c.execute("SELECT 1 FROM settings WHERE key='seeded'").fetchone():
+                        seed.seed_demo(c)
+            yield c
+        finally:
+            c.close()
 
 
 Conn = Annotated[sqlite3.Connection, Depends(conn_for)]
@@ -267,6 +271,18 @@ def create_app(static: bool = True) -> FastAPI:
                 "origin": origin, "accounts": accts, "instruments": instruments, "committed": {"source": g["committed"]["source"]},
                 "commitments": [dict(r) for r in c.execute("SELECT * FROM commitments WHERE status='active' ORDER BY id")],
                 "unreconciled_transfers": g["flows"]["unreconciled"]}
+
+    @app.get("/api/{space}/history")
+    def history(space: SPACE, c: Conn) -> dict:
+        rows = c.execute("SELECT snapshot_date, total FROM snapshots ORDER BY snapshot_date, id").fetchall()
+        seen: dict[str, str] = {}
+        for r in rows:  # un punto por fecha (el último)
+            seen[r["snapshot_date"]] = r["total"]
+        return {"points": [{"date": d, "total": t} for d, t in seen.items()]}
+
+    @app.get("/api/{space}/executor")
+    def executor(space: SPACE, c: Conn) -> dict:  # noqa: ARG001
+        return executor_view(space)
 
     @app.post("/api/{space}/manual/cash")
     def manual_cash(space: SPACE, body: CashIn, c: Conn) -> dict:
@@ -448,14 +464,15 @@ def create_app(static: bool = True) -> FastAPI:
     # --- demo -------------------------------------------------------------------------------------------------
     @app.post("/api/demo/advance")
     def advance() -> dict:
-        c = db.connect("demo")
-        try:
-            with db.INIT_LOCK:
-                if not c.execute("SELECT 1 FROM settings WHERE key='seeded'").fetchone():
-                    seed.seed_demo(c)
-            return _wrap(lambda: seed.advance_demo(c))
-        finally:
-            c.close()
+        with db.DEMO_LOCK:
+            c = db.connect("demo")
+            try:
+                with db.INIT_LOCK:
+                    if not c.execute("SELECT 1 FROM settings WHERE key='seeded'").fetchone():
+                        seed.seed_demo(c)
+                return _wrap(lambda: seed.advance_demo(c))
+            finally:
+                c.close()
 
     @app.post("/api/demo/reset")
     def reset(body: ResetIn) -> dict:

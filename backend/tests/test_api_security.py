@@ -210,3 +210,41 @@ def test_public_demo_refuses_weak_config(monkeypatch):
 def test_default_mode_unchanged(monkeypatch):
     c = TestClient(create_app(static=False), base_url="http://localhost:8765")
     assert c.get("/api/session").json()["demo_only"] is False
+
+
+def test_executor_view_is_demo_fixture_and_never_leaks_secrets(client):
+    d = client.get("/api/demo/executor").json()
+    assert d["demo"] is True and d["live"] is False and d["killed"] is False
+    text = str(d).lower()
+    for bad in ("secret", "authorization", "private", "api_key", "wallet_id", "token"):
+        assert bad not in text
+    own = client.get("/api/own/executor").json()
+    assert own["connected"] is False and own["live"] is False
+
+
+def test_history_returns_one_point_per_date(client):
+    pts = client.get("/api/demo/history").json()["points"]
+    assert len({p["date"] for p in pts}) == len(pts)
+    assert all("total" in p for p in pts)
+
+
+def test_demo_reset_concurrent_with_reads_does_not_race(client):
+    import threading
+    errs: list[str] = []
+
+    def reads():
+        for _ in range(15):
+            r = client.get("/api/demo/portfolio")
+            if r.status_code != 200:
+                errs.append(f"read {r.status_code}")
+
+    def resets():
+        for _ in range(5):
+            r = client.post("/api/demo/reset", json={"confirm": "REINICIAR DEMO"}, headers={"X-CSRF-Token": client.get("/api/session").json()["csrf"]})
+            if r.status_code != 200:
+                errs.append(f"reset {r.status_code}")
+
+    ts = [threading.Thread(target=reads), threading.Thread(target=reads), threading.Thread(target=resets)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert errs == []

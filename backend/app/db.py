@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 SPACES = ("demo", "own")
+DEMO_LOCK = threading.Lock()  # un solo uso a la vez del espacio demo frente al reinicio (borra archivos WAL)
 INIT_LOCK = threading.RLock()  # serializa migración/siembra de una base nueva (primer arranque concurrente)
 MIGRATIONS = Path(__file__).parent / "migrations"
 REPO_ROOT = Path(__file__).resolve().parents[2]

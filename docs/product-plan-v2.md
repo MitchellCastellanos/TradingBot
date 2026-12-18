@@ -38,6 +38,7 @@ Origen: **[inv]** = visto en la investigación; **[idea]** = propuesta mía, no 
 **Debe (núcleo del ensayo)**
 - Revisión guiada con "por qué" paso a paso desde la `rule_trace` [inv: explicabilidad] · M
 - "¿Qué harías tú?" antes de revelar la propuesta [idea] · S
+- Recomendación asistida por IA con explicación didáctica, validada por el motor (sección 4c) · L
 - Micro-lecciones en contexto + quiz corto [inv: educación] · L (contenido)
 - Glosario inline [idea] · S
 - Escenarios con control deslizante y "qué tendría que cambiar" [inv: simuladores] · M
@@ -64,7 +65,23 @@ Origen: **[inv]** = visto en la investigación; **[idea]** = propuesta mía, no 
 - Idioma francés/inglés · M
 - Panel de "salud de cartera" con semáforo explicado · S
 
-**Fuera por ahora:** ejecución automática de órdenes (no factible: ver estudio de factibilidad B), analítica externa, IA generativa remota con datos privados.
+**Fuera por ahora:** ejecución automática de órdenes (no factible: ver estudio de factibilidad B) y analítica externa. La IA remota entra con las condiciones de la sección 4c.
+
+## 4c. Capa de IA: "te recomiendo esto porque…" (decisión de Mitchell, 2026-12-18)
+Mitchell quiere que la app haga casi todo y use un modelo de IA por API (pagado) para recomendar y explicar. Esto **enmienda** la regla original "M1 sin LLM remoto / sin datos privados a modelos": rige lo siguiente hasta nueva orden.
+
+**Arquitectura propuesta: el modelo propone y explica; el motor decide qué es permitido.**
+1. El motor determinista (R0–R7) sigue siendo la **autoridad**: calcula el disponible, límites (emisor 25 %, monto mínimo, costos) y qué acciones son **admisibles**.
+2. El modelo recibe un resumen estructurado y devuelve **JSON validado** con: acción elegida **entre las admisibles**, razones y una explicación didáctica ("te recomiendo X porque…, y esto te enseña…"). Si la salida viola un límite, no cumple el esquema o cita una cifra que no coincide con los datos, **se descarta** y se muestra la decisión del motor.
+3. Todo queda en la bitácora: entrada enviada, salida, versión del modelo y del prompt, y qué eligió el humano. Reproducible y auditable.
+4. El humano confirma siempre (la app prepara la boleta; ejecutan ustedes en su broker).
+5. Sin IA disponible, la app sigue funcionando con las explicaciones del motor (degradación elegante). Tope de gasto diario y por mes.
+
+**Privacidad (hay que decidir):** en la demo, datos ficticios completos sin problema. Con datos reales, por defecto se enviaría solo lo **mínimo y abstraído** (porcentajes, rangos redondeados, sin nombres de cuenta, sin números ni credenciales) y se revisarían las condiciones de retención del proveedor antes de usarlo (verificar). La clave de API vive solo en el servidor (variable de entorno o secreto del host), nunca en Git ni en el navegador.
+
+**Riesgos reconocidos:** el modelo puede equivocarse con seguridad; la explicación convincente no es garantía de acierto; por eso decide el motor, no el modelo. Contenido educativo: lecciones fijas revisadas; el modelo solo personaliza la explicación.
+
+**Pasos de gobierno (CLAUDE.md):** al implementarlo hay que actualizar `docs/standards/security.md` (nuevo proveedor externo y flujo de datos), reevaluar controles en `controls.json`, añadir pruebas negativas (salida inválida, inyección en notas de usuario, exceso de gasto, caída del proveedor) y registrar la excepción a la regla original en `docs/standards/exceptions.md`.
 
 ## 5. Fases
 | Fase | Resultado | Criterio de salida |

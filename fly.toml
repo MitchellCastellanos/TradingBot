@@ -1,6 +1,6 @@
 # Demo pública con datos ficticios. Una sola instancia + volumen (SQLite).
 app = "tradingbot-ktfscg"
-primary_region = "yyz"
+primary_region = "iad"
 
 [build]
   dockerfile = "Dockerfile"

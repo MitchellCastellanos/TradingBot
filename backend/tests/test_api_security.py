@@ -307,3 +307,13 @@ def test_executor_control_writes_request_and_demo_is_visual_only(client):
     import os
     if os.name == "posix":
         assert (d / "control.json").stat().st_mode & 0o777 == 0o600
+
+
+def test_public_demo_health_probe_accepts_platform_host_but_nothing_else(monkeypatch):
+    monkeypatch.setenv("TRADINGBOT_PUBLIC_DEMO", "1")
+    monkeypatch.setenv("TRADINGBOT_ACCESS_PASSWORD", "una-clave-larga-123")
+    monkeypatch.setenv("TRADINGBOT_ALLOWED_HOSTS", "demo.example.org")
+    with TestClient(create_app(static=False), base_url="http://172.19.0.2:8080") as c:   # Host como el del health check de Fly
+        assert c.get("/api/health").json() == {"ok": True}
+        assert c.get("/api/session").status_code == 400            # cualquier otra ruta sigue exigiendo Host válido
+        assert c.post("/api/health").status_code in (400, 405)     # solo GET

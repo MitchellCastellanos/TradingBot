@@ -87,7 +87,10 @@ class Guard:
         headers = {k.decode().lower(): v.decode("latin-1") for k, v in scope["headers"]}
         method, path = scope["method"], scope["path"]
         hn = host_name(headers.get("host", ""))
-        if hn not in ALLOWED_HOSTNAMES and hn not in extra_hosts():
+        # El health check de la plataforma (Fly) llega con el Host de la IP interna de la máquina. Solo en modo demo
+        # pública y solo GET /api/health (respuesta fija {"ok": true}, sin datos) se acepta cualquier Host.
+        probe = public_demo() and method == "GET" and path == "/api/health"
+        if not probe and hn not in ALLOWED_HOSTNAMES and hn not in extra_hosts():
             await _send_json(send, 400, {"detail": "Host no permitido"})
             return
         if public_demo() and path != "/api/health" and not _basic_ok(headers.get("authorization", "")):

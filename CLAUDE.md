@@ -16,3 +16,4 @@ Registros: `docs/standards/` (`profile.md`, `security.md`, `marketing.md`, `cont
 - Frontend: `cd frontend && npm run typecheck && npm run lint && npm run build`
 - E2E: `cd e2e && TB_PYTHON=../backend/.venv/bin/python npx playwright test --trace off`
 - Higiene: `python3 scripts/check_repo_hygiene.py`
+- Ejecutor cripto (TypeScript): `cd executor && npm test && npm run typecheck` (DRY_RUN por defecto; ver `executor/README.md`)

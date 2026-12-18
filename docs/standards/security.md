@@ -27,3 +27,15 @@ Detener el servidor → `python -m app.backup create --space own` (API de backup
 
 ## Sin LLM (SEC-19 N/A)
 El motor es determinista; textos de CSV nunca se interpretan como instrucciones. Si se añade IA: tratar contenido externo como dato, cálculos y permisos en código, sin datos privados a modelos remotos.
+
+## Ejecutor automático de cripto (nuevo, 2026-12-18) — `executor/`
+Reevaluación por proveedor/dato/ruta/credencial nuevos. Alcance: solo Solana (USDC ⇄ tokens permitidos); acciones/ETF siguen manuales.
+| Frontera | Riesgo | Control (prueba) |
+|---|---|---|
+| Ejecutor ↔ Jupiter (`api.jup.ag`) | orden manipulada, ruta no permitida, precio movido | solo ruta Metis, priceImpact/slippage/expiración validados, orden fresca tras aprobar con tope de deriva, `/execute` sin reintento (`risk.test.ts`, `engine.test.ts`) |
+| Ejecutor ↔ Privy | firma indebida, clave expuesta | wallet con dueño + política DENY por defecto (programas Jupiter/System/Token/ATA/ComputeBudget); clave de autorización solo en variable de entorno, jamás en repo (`privy.test.ts`) |
+| Ejecutor ↔ Telegram | aprobación suplantada | nonce de un solo uso, chat.id y from.id = `TELEGRAM_CHAT_ID`, timeout 30 s (`telegram.test.ts`) |
+| Ejecutor ↔ Helius | RPC no confiable | solo lectura/confirmación; sin webhooks públicos (`misc.test.ts`) |
+| Señales → ejecutor | inyección | carpeta local (0700), JSON estricto (zod), ≤10 KB, id idempotente |
+Credenciales: variables de entorno (nunca en Git; `.gitignore` + `check_repo_hygiene.py`); logs sin montos ni secretos. **Tope real de fondos = saldo de la wallet operativa.** Kill switch (`/kill`) y resultado desconocido ⇒ kill automático. Diario SQLite en `~/.tradingbot/executor` (fuera del repo). Pendiente de verificar con servicios reales: ver `executor/README.md`.
+Decisión del usuario (2026-12-18, enmienda de "Sin LLM"): la futura capa de IA podrá ver datos completos (nunca credenciales/números de cuenta/frases de recuperación); su salida solo propone, el motor determinista y las políticas deciden. Ver `exceptions.md`.

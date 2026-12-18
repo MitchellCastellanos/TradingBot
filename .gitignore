@@ -24,3 +24,7 @@ node_modules/
 frontend/dist/
 playwright-report/
 test-results/
+# Executor (cripto): el ejemplo versionado lleva otro nombre; el .env real nunca
+executor/.env
+executor/.env.*
+!executor/env.example

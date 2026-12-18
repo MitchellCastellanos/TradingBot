@@ -14,7 +14,7 @@ PATTERNS = {
     "clave AWS": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
     "token API genérico": re.compile(r"(?i)\b(api[_-]?key|secret|token|password)\b\s*[:=]\s*['\"][A-Za-z0-9/+_\-]{20,}['\"]"),
     "número de cuenta/tarjeta largo": re.compile(r"\b\d{4}[ -]?\d{4}[ -]?\d{4}[ -]?\d{4}\b"),
-    "email personal": re.compile(r"\b[\w.+-]+@(gmail|hotmail|outlook|yahoo)\.com\b", re.I),
+    "email personal": re.compile(r"\b[\w.+-]+@(gmail|hotmail|outlook|yahoo)\.com\b", re.IGNORECASE),
 }
 FORBIDDEN_SUFFIX = (".db", ".sqlite", ".sqlite3", ".db-wal", ".db-shm", ".pem", ".key", ".p12")
 SKIP_DIRS = {"node_modules", ".git", "dist", ".venv", "__pycache__"}
@@ -24,7 +24,7 @@ ALLOW_MARK = "hygiene:allow"  # solo para ejemplos sintéticos documentados
 
 def files(root: Path) -> list[Path]:
     try:
-        out = subprocess.run(["git", "-C", str(root), "ls-files", "-co", "--exclude-standard"], capture_output=True, text=True, check=True)  # noqa: S603, S607
+        out = subprocess.run(["git", "-C", str(root), "ls-files", "-co", "--exclude-standard"], capture_output=True, text=True, check=True)
         return [root / f for f in out.stdout.splitlines() if f]
     except (subprocess.CalledProcessError, FileNotFoundError):
         return [p for p in root.rglob("*") if p.is_file() and not (set(p.parts) & SKIP_DIRS)]

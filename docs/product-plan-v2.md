@@ -77,7 +77,11 @@ Mitchell quiere que la app haga casi todo y use un modelo de IA por API (pagado)
 4. El humano confirma siempre (la app prepara la boleta; ejecutan ustedes en su broker).
 5. Sin IA disponible, la app sigue funcionando con las explicaciones del motor (degradación elegante). Tope de gasto diario y por mes.
 
-**Privacidad (hay que decidir):** en la demo, datos ficticios completos sin problema. Con datos reales, por defecto se enviaría solo lo **mínimo y abstraído** (porcentajes, rangos redondeados, sin nombres de cuenta, sin números ni credenciales) y se revisarían las condiciones de retención del proveedor antes de usarlo (verificar). La clave de API vive solo en el servidor (variable de entorno o secreto del host), nunca en Git ni en el navegador.
+**Privacidad (decisión de Mitchell, 2026-12-18): el modelo puede ver los datos completos** de la cartera para evaluar a fondo. Se mantienen estas líneas: la app **nunca guarda ni envía** credenciales, números de cuenta completos ni frases de recuperación; antes de usar datos reales hay que revisar las condiciones de retención y entrenamiento del proveedor (verificar); la clave de API vive solo en el servidor; envío solo por HTTPS y con registro de qué se envió.
+
+**Dos carriles de recomendación (alcance "casi autónomo", pero con humano):**
+- **Dentro de tu política:** acciones admisibles según límites confirmados; se pueden convertir en boleta de orden.
+- **Ideas fuera de la caja:** propuestas exploratorias que pueden salirse de la política (otra asignación, otro tipo de activo, esperar, reducir, estrategias de referencia como carteras clásicas simuladas contra la propia). Van **etiquetadas** como exploratorias, con riesgos, supuestos y alternativas; **no generan boleta** hasta que ustedes las acepten explícitamente como excepción registrada (o cambien la política). Funcionan como un "mentor" que amplía el abanico, no como copia automática de nadie. La clave de API vive solo en el servidor (variable de entorno o secreto del host), nunca en Git ni en el navegador.
 
 **Riesgos reconocidos:** el modelo puede equivocarse con seguridad; la explicación convincente no es garantía de acierto; por eso decide el motor, no el modelo. Contenido educativo: lecciones fijas revisadas; el modelo solo personaliza la explicación.
 

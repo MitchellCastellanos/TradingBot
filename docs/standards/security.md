@@ -50,3 +50,6 @@ Decisión del usuario (2026-12-18, enmienda de "Sin LLM"): la futura capa de IA 
 | App → `control.json` | pausa/reanudación no autorizada | ruta POST con CSRF + Origin, cuerpo estricto, 0600, solo compras, el ejecutor decide y registra (`test_executor_control_…`) |
 | Estrategia → señal | operar a ciegas / en desplome | historial mínimo, ventana, caída máxima, rebote, impacto de precio de la muestra, una señal por hora y token, pasa por riesgo+aprobación (`strategy.test.ts`) |
 Pendiente: aprobar desde la web (hoy solo Telegram) y prueba real de la estrategia con precios vivos en DRY_RUN.
+
+### Despliegue de la demo (2026-12-18)
+Job `deploy-demo` (CI): solo tras pruebas verdes, solo rama por defecto, solo push, token de despliegue limitado a la app `tradingbot-ktfscg` guardado como secreto del repo (no en Git); sin secreto se omite. Instala `flyctl` desde fly.io (sin acciones de terceros; sin fijar versión: riesgo de suministro aceptado para una demo ficticia). Nunca despliega datos reales: el contenedor siembra solo la demo.

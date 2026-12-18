@@ -36,3 +36,10 @@ python3 scripts/check_repo_hygiene.py
 Solo para mostrar el flujo a otra persona. **Nunca con datos reales**: el espacio «Datos propios» queda desactivado.
 Variables: `TRADINGBOT_PUBLIC_DEMO=1`, `TRADINGBOT_ACCESS_PASSWORD` (≥12 caracteres, como secreto del host), `TRADINGBOT_ALLOWED_HOSTS` (dominio público).
 El `Dockerfile` la empaqueta; requiere HTTPS del host, **una sola instancia** y un volumen en `/data`. El estado de la demo es compartido (un solo SQLite).
+
+## Despliegue automático de la demo (Fly.io)
+Tras pasar el CI en la rama por defecto, el job `deploy-demo` redespliega la demo ficticia. Está inactivo hasta que el dueño cree un token **de esa app** y lo guarde como secreto del repo:
+```bash
+fly tokens create deploy -a tradingbot-ktfscg   # copia el valor
+```
+GitHub → Settings → Secrets and variables → Actions → New repository secret → `FLY_API_TOKEN`. Nunca pegues el token en el chat ni en el código. Cada despliegue reinicia los datos de la demo.

@@ -38,7 +38,9 @@ Variables: `TRADINGBOT_PUBLIC_DEMO=1`, `TRADINGBOT_ACCESS_PASSWORD` (≥12 carac
 El `Dockerfile` la empaqueta; requiere HTTPS del host, **una sola instancia** y un volumen en `/data`. El estado de la demo es compartido (un solo SQLite).
 
 ## Despliegue automático de la demo (Fly.io)
-Tras pasar el CI en la rama por defecto, el job `deploy-demo` redespliega la demo ficticia. Está inactivo hasta que el dueño cree un token **de esa app** y lo guarde como secreto del repo:
+Flujo de ramas: se desarrolla en ramas de trabajo (`claude/...`, `feat/...`), el CI corre en todas, y **`main` es la rama por defecto y la única que despliega**. Al llegar un commit a `main` con CI verde, el job `deploy-demo` redespliega la demo ficticia, espera a que `/api/health` responda y falla si no lo hace. También se puede lanzar a mano: GitHub → Actions → ci → Run workflow (rama `main`).
+
+Se activa cuando el dueño crea un token **de esa app** y lo guarda como secreto del repo:
 ```bash
 fly tokens create deploy -a tradingbot-ktfscg   # copia el valor
 ```

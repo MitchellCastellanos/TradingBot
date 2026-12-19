@@ -238,3 +238,12 @@ h2 .icon, h3 .icon { color: var(--accent); }
   .donut { width: 150px; height: 150px; }
 }
 .last { flex-wrap: wrap; }
+
+/* imágenes generadas (banner y pareja) */
+.hero { background: url("/banner.webp") right center / cover no-repeat, linear-gradient(115deg, #ede9fe, #fde4ef); }
+.hero .mount { display: none; }
+.hero-t { background: linear-gradient(90deg, #f3efffcc 60%, #f3efff00); padding-right: 2rem; margin-left: -.5rem; padding-left: .5rem; border-radius: 12px; }
+@media (min-width: 900px) {
+  .sfoot { justify-items: center; text-align: center; background: linear-gradient(180deg, #f3efff, #e4dcff); border: 0; color: var(--text); gap: .1rem; padding: .6rem .8rem .8rem; }
+  .sfoot small { color: var(--muted); } .sfoot .couple { width: 150px; height: 150px; object-fit: contain; margin-bottom: -.2rem; }
+}

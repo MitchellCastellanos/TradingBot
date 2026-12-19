@@ -13,21 +13,6 @@ const MISSIONS = [
   { t: "Revisar nuestra estrategia", done: false },
 ];
 
-/** Escena decorativa del banner (montañas al atardecer), SVG propio: sin imágenes externas. */
-function Mountains() {
-  return (
-    <svg className="mount" viewBox="0 0 600 180" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
-      <defs>
-        <linearGradient id="sun" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#ffd9b0" /><stop offset="1" stopColor="#ffb7d5" /></linearGradient>
-      </defs>
-      <circle cx="430" cy="58" r="34" fill="url(#sun)" opacity=".75" />
-      <path d="M0 180V110l70-52 52 40 66-72 82 84 60-42 80 70 90-60 100 58v44z" fill="#c7b6f5" opacity=".55" />
-      <path d="M120 180v-58l60-44 70 60 52-38 90 74 70-50 138 56z" fill="#a78bfa" opacity=".5" />
-      <path d="M0 180v-34l90-30 120 44 100-36 110 42 90-26 90 40z" fill="#7c5ce0" opacity=".4" />
-    </svg>
-  );
-}
-
 export default function Home({ space, ex: exProp, killed, onKill }: { space: Space; ex: J | null; killed: boolean; onKill: () => void }) {
   const ex: J = exProp ?? { connected: false, message: "Estado del ejecutor no disponible." };
   const [p, setP] = useState<J | null>(null);
@@ -71,7 +56,6 @@ export default function Home({ space, ex: exProp, killed, onKill }: { space: Spa
   return (
     <div className="home">
       <section className="hero" aria-labelledby="hola">
-        <Mountains />
         <div className="hero-t">
           <h1 id="hola">Hola, Mitch y Gaby</h1>
           <p>Tu mentor para invertir con método, control y aprendizaje.</p>

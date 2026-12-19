@@ -87,11 +87,36 @@ Mitchell quiere que la app haga casi todo y use un modelo de IA por API (pagado)
 
 **Pasos de gobierno (CLAUDE.md):** al implementarlo hay que actualizar `docs/standards/security.md` (nuevo proveedor externo y flujo de datos), reevaluar controles en `controls.json`, añadir pruebas negativas (salida inválida, inyección en notas de usuario, exceso de gasto, caída del proveedor) y registrar la excepción a la regla original en `docs/standards/exceptions.md`.
 
+## 4d. Capa didáctica: glosario con ayuda al pasar el cursor (decisión 2026-12-19)
+Objetivo: que nada requiera saber jerga previa. Cada término que lo necesite se explica **en el lugar donde aparece**.
+- **Componente `Term`**: palabra con subrayado punteado; al pasar el cursor, enfocar con teclado o tocar (móvil) abre una tarjeta corta: *qué es* (1 frase), *por qué importa aquí* (con **sus propias cifras**, p. ej. "ACME pesa 21 % y su límite es 25 %") y enlace "Aprender más" a la lección. Accesible: `aria-describedby`, cierra con Esc, no depende solo del hover.
+- **Glosario único versionado** (`frontend/src/glossary.ts` o JSON): fuente única para tarjetas, página "Aprendizaje" y lecciones; cada entrada con fecha de revisión humana. Sin LLM para el texto base.
+- **Primeros términos**: stop loss, take profit, trailing stop, deslizamiento (slippage), impacto de precio, liquidez, efectivo invertible, comprometido, límite por emisor, concentración, ETF, USDC, DRY_RUN/simulación, kill switch, ACB (costo base), disposición (impuestos), exposición, rendimiento vs aporte.
+- **Más formas de enseñar**: "¿Por qué me lo muestra?" en cada tarjeta; modo "explícamelo simple/detallado"; misiones que usan lo que pasó esta semana; "¿qué pasa si…?" ya existe en la solicitud del ejecutor y se extiende a toda la revisión.
+- Esfuerzo: S para el componente + glosario inicial; M para ligarlo a lecciones y misiones.
+
+## 4e. Dinero extra: "Llegó dinero extra" con horizonte (decisión 2026-12-19)
+**Hoy:** la app ya registra aportes (CSV o efectivo manual en Cartera) y la revisión semanal los reconoce ("Entró un aporte… no cuenta como rendimiento"), pero **no pregunta para qué es ni cuándo se necesita**, y no aconseja específicamente sobre ese dinero.
+**Propuesta:**
+1. **Entrada**: botón "Llegó dinero extra" en Inicio (y en Revisión). Campos: monto, origen (bono, reembolso, regalo, venta, otro), **cuándo lo necesitarán** (menos de 3 meses · 3–12 meses · 1–3 años · más de 3 años · no sé) y si ya hay fondo de emergencia y deudas con interés alto.
+2. **Consejo determinista primero** (sin IA): el motor aplica reglas explicables y muestra el "por qué" paso a paso:
+   - Horizonte corto → **no invertir en activos volátiles**: efectivo/ahorro de alto interés o equivalentes seguros; lo que se necesita pronto no se arriesga.
+   - Fondo de emergencia incompleto o deuda cara → primero eso.
+   - Horizonte medio → mezcla prudente; horizonte largo → según la política confirmada y los límites (emisor, cripto).
+   - Cuenta donde conviene ponerlo (TFSA/FHSA/RRSP: espacio de aportación y reglas **[verificar con fuentes oficiales antes de codificar]**).
+   - Siempre: "qué tendría que cambiar para que el consejo fuera distinto" (p. ej. "si lo necesitaran en 2 años en vez de 6 meses…").
+3. **Carriles**: "Dentro de tu política" (con boleta) e "Ideas fuera de la caja" (etiquetadas, sin boleta).
+4. **Registro**: solo al confirmar se guarda como aporte (no cuenta como rendimiento) con su horizonte en la bitácora, y se enlaza con la revisión de esa semana.
+5. **Después, IA** (sección 4c): el modelo personaliza la explicación y propone alternativas, pero el motor valida que respete límites y horizonte.
+**Gobierno (CLAUDE.md):** ruta nueva (`POST /api/{space}/windfall/advice`, sin persistir hasta confirmar) ⇒ reevaluar controles SEC/UX y `docs/standards/security.md`; pruebas negativas (monto ≤ 0 o enorme, horizonte inválido, doble envío, campos extra) y positivas (cada horizonte). Esfuerzo: M.
+
 ## 5. Fases
 | Fase | Resultado | Criterio de salida |
 |---|---|---|
 | F0 Dirección visual | Elegir 1 de 4 bocetos (prompt en `docs/prompts/chatgpt-ui-concepts.md`) y mapearlo a pantallas reales | Boceto elegido + lista de pantallas |
 | F1 Sistema de diseño | Tokens, componentes, tipografías, modo claro/oscuro, i18n ES/FR/EN | Storybook o página de componentes; axe sin violaciones |
+| F2a Glosario con ayuda al pasar el cursor (4d) | Componente `Term` + glosario inicial de ~20 términos | axe sin violaciones; teclado y móvil; texto revisado |
+| F2b Dinero extra con horizonte (4e) | Flujo "Llegó dinero extra" con consejo determinista y bitácora | Pruebas negativas/positivas; controles reevaluados |
 | F2 Revisión didáctica | Pasos con "por qué", "¿qué harías tú?", escenarios | E2E de los 5 momentos + prueba con Gaby (comprensión) |
 | F3 Lecciones y glosario | Motor de disparo por `rule_trace`, 8–12 lecciones iniciales | Cada lección con quiz y revisión de contenido |
 | F4 Bitácora que enseña y progreso | Revisión posterior, rutas, recap | Pruebas de inmutabilidad intactas |

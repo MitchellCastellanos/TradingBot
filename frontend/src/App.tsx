@@ -107,7 +107,7 @@ export default function App() {
             </li>
           ))}
         </ul>
-        <div className="sfoot"><b>Mitch y Gaby</b><small>{space === "demo" ? "Espacio demo · datos ficticios" : "Datos propios · solo en este dispositivo"}</small></div>
+        <div className="sfoot"><img src="/pareja.webp" alt="" width="160" height="160" className="couple" /><b>Mitch y Gaby</b><small>{space === "demo" ? "Espacio demo · datos ficticios" : "Datos propios · solo en este dispositivo"}</small></div>
       </nav>
       <main id="contenido" tabIndex={-1}>
         {flash && <Notice kind="ok">{flash}</Notice>}

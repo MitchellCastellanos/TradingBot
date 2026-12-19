@@ -27,3 +27,16 @@ export const ACTION_TONE: Record<string, string> = {
 export const ACTION_MARK: Record<string, string> = {
   invest: "▲", invest_partial: "▲", reduce: "▼", hold: "■", wait_liquidity: "◔", wait_data: "◔", wait_policy: "◔",
 };
+const sfmt = new Intl.DateTimeFormat("es-CA", { day: "numeric", month: "short", timeZone: "UTC" });
+export function short(iso: string): string {
+  return sfmt.format(new Date(iso + "T00:00:00Z")).replace(".", "");
+}
+/** Lunes–domingo de la semana de una fecha (texto para el encabezado). */
+export function weekRange(iso: string): string {
+  const d = new Date(iso + "T00:00:00Z");
+  const mon = new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 86400000);
+  const sun = new Date(mon.getTime() + 6 * 86400000);
+  const m = (x: Date) => sfmt.format(x).replace(".", "");
+  const same = mon.getUTCMonth() === sun.getUTCMonth();
+  return `${same ? mon.getUTCDate() : m(mon)}–${m(sun)} ${sun.getUTCFullYear()}`;
+}

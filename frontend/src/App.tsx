@@ -3,6 +3,7 @@ import { api, ApiError, demoOnly, sp } from "./api";
 import type { J, Space } from "./api";
 import { Notice } from "./ui";
 import { ExecutorChip } from "./executor";
+import { Icon, type IconName } from "./icons";
 import Crypto from "./pages/Crypto";
 import Home from "./pages/Home";
 import Log from "./pages/Log";
@@ -11,13 +12,13 @@ import Profile from "./pages/Profile";
 import Review from "./pages/Review";
 
 const TABS = [
-  { id: "inicio", label: "Inicio", ico: "⌂", title: "Inicio" },
-  { id: "revision", label: "Revisión", ico: "◎", title: "Revisión semanal" },
-  { id: "cartera", label: "Cartera", ico: "▤", title: "Cartera" },
-  { id: "cripto", label: "Cripto", ico: "◈", title: "Cripto (ejecutor)" },
-  { id: "bitacora", label: "Bitácora", ico: "☰", title: "Bitácora de decisiones" },
-  { id: "perfil", label: "Perfil", ico: "◉", title: "Perfil y política" },
-] as const;
+  { id: "inicio", label: "Inicio", ico: "home", title: "Inicio" },
+  { id: "revision", label: "Revisión", ico: "review", title: "Revisión semanal" },
+  { id: "cartera", label: "Cartera", ico: "wallet", title: "Cartera" },
+  { id: "cripto", label: "Cripto", ico: "crypto", title: "Cripto (ejecutor)" },
+  { id: "bitacora", label: "Bitácora", ico: "log", title: "Bitácora de decisiones" },
+  { id: "perfil", label: "Perfil", ico: "user", title: "Perfil y política" },
+] as const satisfies readonly { id: string; label: string; ico: IconName; title: string }[];
 type Tab = (typeof TABS)[number]["id"];
 
 function readTab(): Tab {
@@ -72,7 +73,7 @@ export default function App() {
     <div className="shell">
       <a className="skip" href="#contenido">Saltar al contenido</a>
       <header className="topbar">
-        <span className="brand"><span aria-hidden="true">◉</span> TradingBot · copiloto de inversión</span>
+        <span className="brand"><img src="/mentor.webp" alt="" width="32" height="32" /> TradingBot · copiloto de inversión</span>
         {ex?.connected && <span className="topact">
           <ExecutorChip ex={ex} killed={killed} />
           <button className="btn stop sm" aria-pressed={killed} onClick={toggleKill}>
@@ -95,16 +96,18 @@ export default function App() {
           : "Datos propios: viven solo en este dispositivo (base local fuera de Git). Acciones y ETF: tú los ejecutas en tu plataforma. Cripto: solo si conectas el ejecutor (empieza en simulación)."}
       </div>
       <nav className="nav" aria-label="Principal">
+        <div className="sbrand"><img src="/mentor.webp" alt="" width="44" height="44" /><span><b>TradingBot</b><small>copiloto de inversión</small></span></div>
         <ul>
           {TABS.map((t) => (
             <li key={t.id}>
               <a href={`#/${t.id}`} aria-current={tab === t.id ? "page" : undefined}>
-                <span className="ico" aria-hidden="true">{t.ico}</span>
+                <Icon name={t.ico} className="ico" />
                 {t.label}
               </a>
             </li>
           ))}
         </ul>
+        <div className="sfoot"><b>Mitch y Gaby</b><small>{space === "demo" ? "Espacio demo · datos ficticios" : "Datos propios · solo en este dispositivo"}</small></div>
       </nav>
       <main id="contenido" tabIndex={-1}>
         {flash && <Notice kind="ok">{flash}</Notice>}

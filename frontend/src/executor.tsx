@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Bar, Ring } from "./charts";
+import { Bar, Ring, Spark } from "./charts";
+import { Icon } from "./icons";
 import type { J } from "./api";
 
 const usdc = (v: string | number) => `${Number(v).toFixed(2)} USDC`;
@@ -55,11 +56,14 @@ function DemoRequest({ ex, killed, onResolve }: { ex: J; killed: boolean; onReso
       </div>
       <p className="req-t">{r.side === "buy" ? "Comprar" : "Vender"} {usdc(r.amount_usdc)} de {r.symbol}</p>
       <p className="muted">{r.reason}</p>
+      <div className="req-mid">
+        {Array.isArray(r.spark) && <div className="req-spark"><span className="hint">Precio reciente (ficticio)</span><Spark values={r.spark.map(Number)} /></div>}
       <dl className="mini">
         <div><dt>Valor est.</dt><dd className="num">CAD {r.est_value_cad}</dd></div>
-        <div><dt>Impacto de precio</dt><dd className="num">{r.price_impact_pct} %</dd></div>
+        <div><dt>Impacto</dt><dd className="num">{r.price_impact_pct} %</dd></div>
         <div><dt>Costo</dt><dd className="num">{usdc(r.amount_usdc)}</dd></div>
       </dl>
+      </div>
       <details><summary>¿Qué pasa si…?</summary>
         <ul className="facts"><li><b>Apruebo:</b> se pide una cotización nueva, se revalida y, solo si sigue dentro de tus límites, se ejecuta{ex.live ? "" : " (en simulación no se mueve dinero)"}.</li>
           <li><b>Rechazo o no respondo:</b> no se hace nada y queda en el diario.</li></ul></details>
@@ -74,30 +78,34 @@ function DemoRequest({ ex, killed, onResolve }: { ex: J; killed: boolean; onReso
 
 export function LimitsCard({ ex, killed, onKill }: { ex: J; killed: boolean; onKill: () => void }) {
   const L = ex.limits;
+  const wallet = ex.wallet_usdc === null || ex.wallet_usdc === undefined ? null : Number(ex.wallet_usdc);
+  const perTrade = Number(L.per_trade_usdc), perDay = Number(L.per_day_usdc), spent = Number(L.spent_today_usdc);
   return (
     <div className="card">
-      <div className="card-h"><h3><span aria-hidden="true">⚗</span> Estado del ejecutor (cripto)</h3></div>
+      <div className="card-h"><h3><Icon name="flask" /> Estado del ejecutor <span className="muted">(cripto)</span></h3></div>
       <p className="xmode"><ExecutorChip ex={ex} killed={killed} /></p>
       {ex.message && <p className="notice warn" role="status"><span aria-hidden="true">⚠</span><span>{ex.message}</span></p>}
       {ex.strategy_enabled && <p className="muted">Estrategia activa: retroceso con rebote (reglas fijas, sin IA).</p>}
       <p className="muted">Entradas: {ex.mode === "APPROVAL" ? "con tu aprobación" : "automáticas"} · Salidas: {ex.exit_mode === "AUTO" ? "automáticas" : "con aprobación"}</p>
       <div className="xrow">
+        <ul className="lim" aria-label="Límites de la billetera operativa">
+          <li><div><span>Por operación</span><b className="num">{usdc(perTrade)}</b></div>
+            <Bar value={perTrade} max={wallet && wallet > 0 ? wallet : Math.max(perDay, perTrade)} label="Tope por operación frente al saldo operativo" /></li>
+          <li><div><span>Hoy</span><b className="num">{usdc(spent)} de {usdc(perDay)}</b></div>
+            <Bar value={spent} max={perDay} label="Gasto de hoy contra el tope diario" /></li>
+          <li><div><span>Posiciones</span><b className="num">{L.open_positions} de {L.max_positions}</b></div>
+            <span className="dots" role="img" aria-label={`${L.open_positions} de ${L.max_positions} posiciones abiertas`}>
+              {Array.from({ length: Number(L.max_positions) }, (_, i) => <i key={i} className={i < Number(L.open_positions) ? "on" : ""} />)}
+            </span></li>
+        </ul>
         <figure className="ringfig">
-          <Ring fraction={1}><strong className="num">{ex.wallet_usdc === null ? "—" : Number(ex.wallet_usdc).toFixed(2)}</strong><span className="hint">USDC</span></Ring>
-          <figcaption>Máximo que puedes perder</figcaption>
+          <Ring fraction={1}><strong className="num">{wallet === null ? "—" : wallet.toFixed(2)}</strong><span className="hint">USDC</span></Ring>
+          <figcaption>Máximo que puedes perder<small>Saldo operativo en la billetera</small></figcaption>
         </figure>
-        <div className="xlist">
-          <dl className="limits">
-            <dt>Por operación</dt><dd className="num">{usdc(L.per_trade_usdc)}</dd>
-            <dt>Hoy</dt><dd className="num">{usdc(L.spent_today_usdc)} de {usdc(L.per_day_usdc)}</dd>
-            <dt>Posiciones</dt><dd className="num">{L.open_positions} de {L.max_positions}</dd>
-          </dl>
-          <Bar value={Number(L.spent_today_usdc)} max={Number(L.per_day_usdc)} label="Gasto de hoy contra el tope diario" />
-        </div>
       </div>
       <p className="hint">Es lo que depositaste en la billetera operativa: el único límite que no depende del código.</p>
       <button className="btn stop" onClick={onKill} aria-pressed={killed}>
-        <span aria-hidden="true">⏻</span> {killed ? "Reanudar (quitar el freno)" : "Detener todo (kill switch)"}
+        <Icon name="power" /> {killed ? "Reanudar (quitar el freno)" : "Detener todo (kill switch)"}
       </button>
     </div>
   );

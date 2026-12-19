@@ -28,9 +28,11 @@ DEMO_EXECUTOR = {
                "stop_loss_pct": "10", "trail_pct": "5"},
     "request": {"id": "demo-req-1", "side": "buy", "symbol": "SOL", "amount_usdc": "25.00", "est_value_cad": "33.40",
                 "price_impact_pct": "0.1", "reason": "Retroceso técnico (oportunista): el precio bajó a su zona de soporte y cumple tus límites.",
-                "timeout_s": 30},
+                "timeout_s": 30,
+                "spark": [31.2, 31.0, 30.6, 30.9, 30.4, 30.1, 30.5, 30.8, 31.0, 31.3]},
     "last_ops": [
-        {"when": "2026-12-12", "kind": "stop_loss", "symbol": "SOL", "pnl_usdc": "-2.40", "note": "Stop loss −10 % ejecutado automáticamente."},
+        {"when": "2026-12-12", "kind": "stop_loss", "symbol": "SOL", "pnl_usdc": "-2.40", "note": "Stop loss −10 % ejecutado automáticamente.",
+         "spark": [10.0, 10.3, 10.1, 9.8, 9.4, 9.1, 9.0, 9.0]},
         {"when": "2026-12-09", "kind": "buy", "symbol": "SOL", "pnl_usdc": None, "note": "Entrada aprobada por ti (USDC 25.00)."},
     ],
 }
